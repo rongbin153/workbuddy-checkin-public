@@ -395,7 +395,11 @@ def main() -> int:
         result_text = {"ALREADY": "今日已签到（幂等跳过）", "AUTO": "自动签到成功", "SKIP": "跳过"}.get(wb.get("result") or "", wb.get("result") or "未知")
         wb_checks.append({"label": "每日签到", "state": "ok" if wb.get("ok") else "warn", "detail": result_text})
         if wb.get("report"):
-            wb_checks.append({"label": "成长中心", "state": "ok", "detail": wb["report"][:180]})
+            report = wb["report"].replace(
+                "：prerequisite not met: first_buddy (no buddy instance found)",
+                "：需先领养 Buddy 后才能完成",
+            )
+            wb_checks.append({"label": "成长中心", "state": "ok", "detail": report[:170]})
         if wb.get("pending"):
             wb_checks.append({"label": "待完成活动", "state": "info", "detail": "有 %d 项需要真人操作（不影响自动签到）" % len(wb["pending"])})
     wb_todos = [{"title": t["title"], "reward": "+%d 积分" % t["reward"]} for t in (wb.get("pending") or [])]

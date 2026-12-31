@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "generated_at": "2027-01-01 05:06:55",
-  "generated_at_iso": "2027-01-01T05:06:55.133241+08:00",
+  "generated_at": "2027-01-01 05:09:09",
+  "generated_at_iso": "2027-01-01T05:09:09.646875+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "summary": {
@@ -86,7 +86,7 @@
         {
           "label": "成长中心",
           "state": "ok",
-          "detail": "今日已签过（今日 +100，连续 1 天，累计 100 积分）；领取任务「关注「腾讯 WorkBuddy」公众号与视频号」失败：prerequisite not met: first_buddy (no buddy instance found)；领取任务「体验 WorkBuddy 「发现应用」」失败：prerequisite not met: first_"
+          "detail": "今日已签过（今日 +100，连续 1 天，累计 100 积分）；领取任务「关注「腾讯 WorkBuddy」公众号与视频号」失败：需先领养 Buddy 后才能完成；领取任务「体验 WorkBuddy 「发现应用」」失败：需先领养 Buddy 后才能完成；领任务奖「领取一只 Buddy」+credit300+energy8；派 Buddy 去"
         },
         {
           "label": "待完成活动",
