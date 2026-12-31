@@ -73,6 +73,83 @@ PLATFORMS = [
 ]
 
 
+def load_vip_state() -> dict:
+    """读取网易云黑胶红心任务闭环状态（status/vip_task.json，由 checkinhub 工作流自动提交）。"""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "status", "vip_task.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def vip_task_report(vip_state: dict, run_url: str | None) -> tuple[list, list, list]:
+    """把红心任务闭环状态转成面板用的指标 / 检查项 / 告警。"""
+    metrics: list = []
+    checks: list = []
+    alerts: list = []
+    if not vip_state:
+        return metrics, checks, alerts
+    lc = vip_state.get("last_check") if isinstance(vip_state.get("last_check"), dict) else {}
+    pending = vip_state.get("pending") if isinstance(vip_state.get("pending"), dict) else None
+    watch = vip_state.get("watch") if isinstance(vip_state.get("watch"), dict) else None
+    history = vip_state.get("history") if isinstance(vip_state.get("history"), list) else []
+    notes = []
+    for entry in reversed(history):
+        if isinstance(entry, dict) and entry.get("notes"):
+            notes = entry["notes"]
+            break
+    if lc.get("growth") is not None:
+        metrics.append({"label": "黑胶成长值", "value": "%s" % lc["growth"], "unit": "", "tone": "primary"})
+    if lc.get("today_score") is not None:
+        metrics.append({"label": "今日成长值", "value": "+%s" % lc["today_score"], "unit": "", "tone": "good"})
+
+    red_state, red_detail = "info", "今日暂无记录"
+    if pending and pending.get("date"):
+        red_detail = "%s 已红心 %d 首，等次日结算核验 +3 成长值" % (pending.get("date"), len(pending.get("ids") or []))
+    if watch:
+        red_detail = "已取消临时红心，%s 复核是否扣回" % watch.get("check_on")
+    warn_keys = ("尚未到账", "被扣回 -", "停止自动取消", "未到账（")
+    ok_keys = ("已到账", "未被扣回", "已红心", "补足", "已完成", "任务进度")
+    warn_note = next((n for n in reversed(notes) if any(k in str(n) for k in warn_keys)), None)
+    ok_note = next((n for n in reversed(notes) if any(k in str(n) for k in ok_keys)), None)
+    if warn_note:
+        red_state, red_detail = "warn", str(warn_note)
+    elif ok_note:
+        red_state, red_detail = "ok", str(ok_note)
+    checks.append({"label": "红心任务", "state": red_state, "detail": red_detail})
+    cancel_on = vip_state.get("cancel_enabled", True)
+    checks.append({
+        "label": "红心策略", "state": "ok" if cancel_on else "warn",
+        "detail": "先红心→核验 +3 到账→再取消临时红心（历史用过的歌永不复用）" if cancel_on
+        else "已停止自动取消：复核发现扣回时保留红心",
+    })
+    for note in notes:
+        if any(k in str(note) for k in ("尚未到账", "未到账（")):
+            alerts.append({
+                "level": "warn", "title": "红心任务成长值尚未到账",
+                "detail": str(note),
+                "fix": "每天 12:00 会自动复查；若连续 2 天未到账会停止红心并在这里提醒。也可在网易云 App 会员中心看该任务是否显示领取。",
+                "run_url": run_url,
+            })
+        if "被扣回 -" in str(note) and "已停止" in str(note):
+            alerts.append({
+                "level": "warn", "title": "取消红心后成长值被扣回",
+                "detail": str(note),
+                "fix": "已自动恢复红心并停用取消策略；之后会保留红心，不再自动取消。",
+                "run_url": run_url,
+            })
+    if vip_state.get("stalled") and not any("到账" in str(n) for n in notes):
+        alerts.append({
+            "level": "warn", "title": "红心任务奖励连续未到账",
+            "detail": "红心任务完成后超过 2 天仍未见成长值到账，今日已暂停红心。",
+            "fix": "到网易云 App 会员中心确认任务状态；需要时可在面板联系 WorkBuddy 调整策略。",
+            "run_url": run_url,
+        })
+    return metrics, checks, alerts
+
+
 def now_bj() -> datetime.datetime:
     return datetime.datetime.now(BJ)
 
@@ -469,19 +546,21 @@ def main() -> int:
     bl_cred = cred_for(PLATFORMS[2])
 
     ne_seg = hub.get("netease") or {}
-    ne_metrics = [
+    vip_metrics, vip_checks, vip_alerts = vip_task_report(
+        load_vip_state(), hub_latest.get("url") if hub_latest else None)
+    ne_metrics = vip_metrics + [
         {"label": "今日云贝收益", "value": "+%d" % (hub.get("yunbei_lottery", 0) + hub.get("yunbei_today", 0)), "unit": "云贝", "tone": "good"},
         {"label": "连签抽奖", "value": ("+%d" % hub.get("yunbei_lottery", 0)) if hub.get("yunbei_lottery") else "—", "unit": "云贝", "tone": "primary"},
         {"label": "今日成功", "value": "%d" % ne_seg.get("success", 0), "unit": "项", "tone": "normal"},
         {"label": "失败", "value": "%d" % ne_seg.get("fail", 0), "unit": "项", "tone": "normal"},
     ]
-    ne_checks = []
+    ne_checks = list(vip_checks)
     checks_map = {"黑胶乐签": "黑胶乐签", "云贝签到": "云贝签到", "云贝任务": "云贝任务", "会员任务奖励": "会员任务奖励"}
     for it in ne_seg.get("items", []):
         label = it.split("：", 1)[1].split("：", 1)[0] if "：" in it else it
         if "云贝流水" in it:
             continue
-        if "成功" in it or "已领过" in it or "抽奖" in it:
+        if "成功" in it or "已领过" in it or "抽奖" in it or "红心VIP单曲" in label or "成长值" in label:
             state = "ok"
         else:
             state = "info"
@@ -490,7 +569,7 @@ def main() -> int:
         ne_checks.insert(0, {"label": "账号", "state": "ok", "detail": "昵称：%s" % hub["nick"]})
     ne_checks.append({"label": "已关闭项", "state": "muted", "detail": "听歌打卡 / 免费听 / 小众听歌（按你的要求不执行）"})
 
-    ne_alerts = build_alerts("netease", "网易云音乐", netease_st, hub_latest, ne_cred, netease_extra, now)
+    ne_alerts = build_alerts("netease", "网易云音乐", netease_st, hub_latest, ne_cred, netease_extra, now) + vip_alerts
     netease_st = "down" if any(a["level"] == "danger" for a in ne_alerts) else ("warn" if any(a["level"] == "warn" for a in ne_alerts) else "ok")
 
     platforms.append({

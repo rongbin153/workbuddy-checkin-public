@@ -16,7 +16,7 @@ on:
     - cron: "0 4 * * *"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: checkinhub-daily
@@ -37,8 +37,9 @@ jobs:
       NETEASE_FREE_LISTEN_MINUTES: "0"
       NETEASE_YUNBEI_EXTRA: "1"
       NETEASE_VIP_REWARD: "1"
-      # 黑胶会员成长值日常任务：自动红心 3 首会员单曲（+3 成长值/天）
+      # 黑胶会员成长值日常任务：红心 3 首会员单曲 → 次日核验 +3 到账 → 到账后再取消临时红心
       NETEASE_VIP_TASK: "1"
+      NETEASE_VIP_LIKE_CANCEL: "1"
       # 按用户要求精简：B站不投币、不点亮粉丝牌，仅保留基础签到/经验任务
       BILIBILI_SHARE: "1"
       BILIBILI_COIN_MAX: "0"
@@ -98,6 +99,24 @@ jobs:
 
       - name: Run check-in
         run: python -m checkin "$PLATFORM"
+
+      - name: Commit VIP task state
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status/vip_task.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "vip task state unchanged"
+            exit 0
+          fi
+          git commit -m "chore: 更新会员红心任务状态 [skip ci]"
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin main && git push; then
+              break
+            fi
+            sleep 3
+          done
 
       - name: Clean up
         if: always()
