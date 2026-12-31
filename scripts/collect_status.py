@@ -556,15 +556,20 @@ def main() -> int:
     ]
     ne_checks = list(vip_checks)
     checks_map = {"黑胶乐签": "黑胶乐签", "云贝签到": "云贝签到", "云贝任务": "云贝任务", "会员任务奖励": "会员任务奖励"}
+    seen_checks = set()
     for it in ne_seg.get("items", []):
         label = it.split("：", 1)[1].split("：", 1)[0] if "：" in it else it
-        if "云贝流水" in it:
+        if "云贝流水" in it or label in ("红心VIP单曲", "成长值"):
             continue
-        if "成功" in it or "已领过" in it or "抽奖" in it or "红心VIP单曲" in label or "成长值" in label:
+        detail = it.split("：", 1)[1] if "：" in it else it
+        if (label, detail) in seen_checks:
+            continue
+        seen_checks.add((label, detail))
+        if "成功" in it or "已领过" in it or "抽奖" in it:
             state = "ok"
         else:
             state = "info"
-        ne_checks.append({"label": label, "state": state, "detail": it.split("：", 1)[1] if "：" in it else it})
+        ne_checks.append({"label": label, "state": state, "detail": detail})
     if hub.get("nick"):
         ne_checks.insert(0, {"label": "账号", "state": "ok", "detail": "昵称：%s" % hub["nick"]})
     ne_checks.append({"label": "已关闭项", "state": "muted", "detail": "听歌打卡 / 免费听 / 小众听歌（按你的要求不执行）"})
