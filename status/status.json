@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "generated_at": "2027-01-01 05:09:09",
-  "generated_at_iso": "2027-01-01T05:09:09.646875+08:00",
+  "generated_at": "2027-01-01 06:13:50",
+  "generated_at_iso": "2027-01-01T06:13:50.238046+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "summary": {
@@ -113,8 +113,8 @@
         "updated_at": "2026-12-31T17:45:47Z",
         "ttl_days": 60,
         "note": "WorkBuddy 长效令牌（约 60 天有效）。重新登录后在本机重跑 scripts/sync_token_to_github.py 即可续期。",
-        "age_days": 0.1,
-        "remain_days": 59.9,
+        "age_days": 0.2,
+        "remain_days": 59.8,
         "percent_used": 0
       },
       "history": [
@@ -153,28 +153,40 @@
       "schedule_text": "每天 12:00（北京时间）",
       "next_run_at": "2027-01-01 12:00:00",
       "last_run": {
-        "id": 53021769960,
+        "id": 53046193170,
         "event": "workflow_dispatch",
         "event_text": "手动触发",
         "title": "CheckinHub 每日签到（网易云 / B站）",
         "status": "completed",
         "conclusion": "success",
-        "created_at": "2027-01-01 03:01:59",
-        "created_at_iso": "2027-01-01T03:01:59+08:00",
-        "duration_s": 76,
-        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53021769960"
+        "created_at": "2027-01-01 06:09:15",
+        "created_at_iso": "2027-01-01T06:09:15+08:00",
+        "duration_s": 58,
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53046193170"
       },
-      "metric_run_id": 53021769960,
+      "metric_run_id": 53046193170,
       "metrics": [
         {
+          "label": "黑胶成长值",
+          "value": "370",
+          "unit": "",
+          "tone": "primary"
+        },
+        {
+          "label": "今日成长值",
+          "value": "+12",
+          "unit": "",
+          "tone": "good"
+        },
+        {
           "label": "今日云贝收益",
-          "value": "+10",
+          "value": "+0",
           "unit": "云贝",
           "tone": "good"
         },
         {
           "label": "连签抽奖",
-          "value": "+10",
+          "value": "—",
           "unit": "云贝",
           "tone": "primary"
         },
@@ -198,6 +210,16 @@
           "detail": "昵称：莲蓉包里要放斌糖呀"
         },
         {
+          "label": "红心任务",
+          "state": "ok",
+          "detail": "红心VIP单曲：今日已有 2 首红心被取消，补足 2 首（28283344、86477）"
+        },
+        {
+          "label": "红心策略",
+          "state": "ok",
+          "detail": "先红心→核验 +3 到账→再取消临时红心（历史用过的歌永不复用）"
+        },
+        {
           "label": "黑胶乐签",
           "state": "ok",
           "detail": "黑胶乐签：成功"
@@ -215,12 +237,12 @@
         {
           "label": "预约领云贝",
           "state": "info",
-          "detail": "预约领云贝：已预约（明日 +188）"
+          "detail": "预约领云贝：今日已预约（明日 +188）"
         },
         {
-          "label": "连签抽奖",
-          "state": "ok",
-          "detail": "连签抽奖：+10 云贝（第 1 天档）"
+          "label": "开宝箱",
+          "state": "info",
+          "detail": "开宝箱：+100 云贝"
         },
         {
           "label": "已关闭项",
@@ -239,6 +261,38 @@
         "percent_used": 0
       },
       "history": [
+        {
+          "id": 53046193170,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 06:09:15",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53046193170"
+        },
+        {
+          "id": 53043490740,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:47:00",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53043490740"
+        },
+        {
+          "id": 53042664055,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:40:14",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042664055"
+        },
+        {
+          "id": 53042286600,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:37:08",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042286600"
+        },
         {
           "id": 53021769960,
           "conclusion": "success",
@@ -266,28 +320,28 @@
       "schedule_text": "每天 12:00（北京时间）",
       "next_run_at": "2027-01-01 12:00:00",
       "last_run": {
-        "id": 53021769960,
+        "id": 53046193170,
         "event": "workflow_dispatch",
         "event_text": "手动触发",
         "title": "CheckinHub 每日签到（网易云 / B站）",
         "status": "completed",
         "conclusion": "success",
-        "created_at": "2027-01-01 03:01:59",
-        "created_at_iso": "2027-01-01T03:01:59+08:00",
-        "duration_s": 76,
-        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53021769960"
+        "created_at": "2027-01-01 06:09:15",
+        "created_at_iso": "2027-01-01T06:09:15+08:00",
+        "duration_s": 58,
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53046193170"
       },
-      "metric_run_id": 53021769960,
+      "metric_run_id": 53046193170,
       "metrics": [
         {
           "label": "今日经验",
-          "value": "+10",
+          "value": "+0",
           "unit": "经验",
           "tone": "good"
         },
         {
           "label": "今日成功",
-          "value": "1",
+          "value": "0",
           "unit": "项",
           "tone": "normal"
         },
@@ -299,27 +353,12 @@
         },
         {
           "label": "大会员",
-          "value": "否",
+          "value": "—",
           "unit": "",
           "tone": "normal"
         }
       ],
       "checks": [
-        {
-          "label": "账号",
-          "state": "ok",
-          "detail": "登录成功 mid=479275598（大会员=否）"
-        },
-        {
-          "label": "观看视频",
-          "state": "ok",
-          "detail": "观看视频：成功（+5 经验）"
-        },
-        {
-          "label": "分享视频",
-          "state": "ok",
-          "detail": "分享视频：成功（+5 经验）"
-        },
         {
           "label": "已关闭项",
           "state": "muted",
@@ -337,6 +376,38 @@
         "percent_used": 0
       },
       "history": [
+        {
+          "id": 53046193170,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 06:09:15",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53046193170"
+        },
+        {
+          "id": 53043490740,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:47:00",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53043490740"
+        },
+        {
+          "id": 53042664055,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:40:14",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042664055"
+        },
+        {
+          "id": 53042286600,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:37:08",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042286600"
+        },
         {
           "id": 53021769960,
           "conclusion": "success",
