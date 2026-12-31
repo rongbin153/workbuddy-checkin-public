@@ -58,4 +58,4 @@ jobs:
           tail -20 api-enhanced.log || true
           exit 1
       - name: Run probe
-        run: python scripts/test_vip_cancel.py
+        run: python scripts/check_vip_state.py

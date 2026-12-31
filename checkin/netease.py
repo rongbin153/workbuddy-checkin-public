@@ -42,6 +42,7 @@ VIP_REWARD_ENABLED = (env("NETEASE_VIP_REWARD", "1") or "1").strip().lower() not
 VIP_TASK_ENABLED = (env("NETEASE_VIP_TASK", "1") or "1").strip().lower() not in ("0", "false", "off", "no")
 VIP_LIKE_ACTION = "vip_growth_redot_song_add"
 VIP_LIKE_COUNT = 3
+VIP_LIKE_WORTH = 3
 VIP_LIKE_FALLBACK_PLAYLIST = "8402996200"
 # 到账后是否取消临时红心（默认是：先确认成长值+3 到账，再取消，避免污染用户歌单）。
 # 若以后发现取消会导致成长值被扣回，程序会自动停止取消并把歌恢复红心（见 vip_task_cycle）。
@@ -443,7 +444,7 @@ class NeteaseAccount:
 
     def _vip_state_load(self) -> dict:
         default = {
-            "version": 1, "pending": None, "watch": None, "excluded": [], "keep": [],
+            "version": 2, "today": None, "watch": None, "excluded": [], "keep": [],
             "cancel_enabled": VIP_LIKE_CANCEL, "history": [],
         }
         try:
@@ -528,14 +529,62 @@ class NeteaseAccount:
         song_ids = self._playlist_song_ids(playlist_id)
         return [sid for sid in song_ids if sid not in liked and sid not in excluded][:count]
 
-    def vip_tasks(self) -> None:
-        """黑胶会员成长值任务闭环：红心 3 首会员单曲 → 次日核验到账 → 到账后取消临时红心 → 复核是否扣回。
+    def _vip_red_row(self) -> dict | None:
+        """取今日「红心3首会员单曲」任务行。"""
+        return next(
+            (item for item in self._vip_task_rows()
+             if (item.get("basicMissionDTO") or {}).get("actionType") == VIP_LIKE_ACTION),
+            None,
+        )
 
-        状态文件 status/vip_task.json 由工作流提交回仓库：
-          pending  : 待核验的红心记录 {date, ids, growth_before, today_before}
-          watch    : 已取消红心的复核记录 {date, ids, check_on}
-          excluded : 历史用于任务的歌曲 ID（永不复用，避免“点了又取消、很久后再点不算”）
-          keep     : 用户保留/恢复的歌（不自动取消）
+    def _vip_rate(self, row: dict | None) -> int:
+        try:
+            return int((row or {}).get("progressRate") or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    def _vip_wait_rate(self, target: int, timeout: int = 180, step: int = 15) -> tuple[int, dict | None]:
+        """红心后服务端进度是异步更新的（约 1-2 分钟），轮询等到达到 target 或超时。"""
+        deadline = time.monotonic() + timeout
+        row = self._vip_red_row()
+        rate = self._vip_rate(row)
+        while rate < target and time.monotonic() < deadline:
+            time.sleep(step)
+            row = self._vip_red_row()
+            rate = self._vip_rate(row)
+        return rate, row
+
+    def _vip_claim_red(self, today: str, before_today: int | None, before_growth: int | None) -> tuple[bool, dict | None]:
+        """进度 3/3 后调用一键领取，并用成长值/流水核验 +3 是否真的到账。"""
+        self.call("POST", "/vip/growthpoint/getall", soft=True, quiet=True, label="领取红心成长值")
+        time.sleep(4.0)
+        growth, today_score = self._vip_meta()
+        details = self._vip_growth_details(10)
+        hit = any(
+            "红心" in d["descript"] and d["point"] > 0 and _cn_date(d["time"]) == today
+            for d in details
+        )
+        if not hit and before_today is not None and today_score is not None and today_score >= before_today + VIP_LIKE_WORTH:
+            hit = True
+        if not hit and before_growth is not None and growth is not None and growth >= before_growth + VIP_LIKE_WORTH:
+            hit = True
+        return hit, {"growth": growth, "today_score": today_score}
+
+    def vip_tasks(self) -> None:
+        """黑胶会员成长值任务闭环（红心3首会员单曲，+3/天）。
+
+        实测机制（2027-01-01 云端验证）：
+          - 任务进度 = 当前仍在红心的本轮歌曲数（3/3 才算完成），红心后服务端异步更新约 1-2 分钟；
+          - 3/3 时任务 missionStatus=100、阶段 stageStatus=20/100，必须调一次
+            POST /vip/growthpoint/getall 才会把 +3 记入成长值流水（「红心会员单曲 会员任务」）；
+          - 领取到账后再取消临时红心，进度/成长值不会回退（已实测观察 2 分钟以上），
+            因此每天流程为：红心 3 首 → 等进度 3/3 → 一键领取并核验流水 +3 → 取消临时红心 → 次日复核是否扣回。
+
+        状态文件 status/vip_task.json：
+          today   : 今日记录 {date, ids, claimed, growth_before, growth_after}
+          watch   : 取消后复核 {date, ids, check_on, growth_after}
+          excluded: 历史用过的歌曲 ID（永不复用，避免“点了又取消、很久后再点不算”）
+          keep    : 用户保留的歌（不自动取消）
           cancel_enabled : 到账后是否自动取消（复核发现扣回会自动置 False）
         """
         if not VIP_TASK_ENABLED:
@@ -564,7 +613,6 @@ class NeteaseAccount:
             if clawed:
                 lost = -sum(d["point"] for d in clawed)
                 state["cancel_enabled"] = False
-                state["watch"] = None
                 notes.append("取消红心复核：成长值被扣回 -%d，已停止自动取消并恢复红心" % lost)
                 restored = self._vip_like([sid for sid in wids if sid not in liked], label="恢复红心")
                 if restored:
@@ -573,110 +621,99 @@ class NeteaseAccount:
                     notes.append("红心VIP单曲：已恢复红心 %d 首（%s）" % (
                         len(restored), "、".join(str(s) for s in restored)))
             else:
-                state["watch"] = None
                 notes.append("取消红心复核：取消后成长值未被扣回（%s 的奖励仍有效）" % wdate)
+            state["watch"] = None
 
-        # 2) 昨日任务结算核验
-        pending = state.get("pending") if isinstance(state.get("pending"), dict) else None
-        blocked_by_pending = False
-        if pending and str(pending.get("date") or "") < today:
-            pdate = str(pending["date"])
-            pids = [int(x) for x in pending.get("ids") or []]
-            arrived = [
-                d for d in details
-                if "红心" in d["descript"] and d["point"] > 0 and _cn_date(d["time"]) == pdate
-            ]
-            gained = sum(d["point"] for d in arrived)
-            if gained > 0:
-                notes.append("红心VIP单曲：%s 任务已到账（+%d 成长值）" % (pdate, gained))
-                can_cancel = bool(state.get("cancel_enabled", VIP_LIKE_CANCEL)) and VIP_LIKE_CANCEL
-                cancel_ids = [sid for sid in pids if sid in liked and sid not in keep] if can_cancel else []
+        # 2) 今日记录（跨日重置）
+        rec = state.get("today") if isinstance(state.get("today"), dict) else None
+        if not rec or str(rec.get("date") or "") != today:
+            rec = {"date": today, "ids": [], "claimed": False,
+                   "growth_before": growth, "growth_after": None}
+        rec_ids = [int(x) for x in rec.get("ids") or []]
+        claimed_today = any(
+            "红心" in d["descript"] and d["point"] > 0 and _cn_date(d["time"]) == today
+            for d in details
+        )
+        if claimed_today:
+            rec["claimed"] = True
+
+        row = self._vip_red_row()
+        if row is None:
+            notes.append("红心VIP单曲：今日无任务")
+        else:
+            playlist_id = self._task_playlist_id(row)
+            rate = self._vip_rate(row)
+            status = row.get("missionStatus")
+
+            if rec.get("claimed"):
+                # 今日已领取：只做收尾（取消临时红心），不再红心新歌
+                notes.append("红心VIP单曲：今日 +3 成长值已核验到账（成长值 %s）" % (growth if growth is not None else "?"))
+            else:
+                # 2a) 进度不足 3 时补红心
+                if rate < VIP_LIKE_COUNT:
+                    need = VIP_LIKE_COUNT - rate
+                    # 今日已红心但被取消的，先补；不足再挑新歌（永不复用历史用过的歌）
+                    cand = [sid for sid in rec_ids if sid not in liked and sid not in excluded]
+                    picked = cand[:need]
+                    if len(picked) < need:
+                        extra = self._vip_pick(playlist_id, liked, excluded | keep, need - len(picked))
+                        picked += [sid for sid in extra if sid not in picked]
+                    if not picked:
+                        notes.append("红心VIP单曲：任务歌单没有可用的新歌（已避开历史用过的歌）")
+                    else:
+                        added = self._vip_like(picked, label="红心歌曲")
+                        if added:
+                            rec_ids = list(dict.fromkeys(rec_ids + added))
+                            excluded |= set(added)
+                            notes.append("红心VIP单曲：已红心 %d 首（%s）" % (
+                                len(added), "、".join(str(s) for s in added)))
+                            rate, row = self._vip_wait_rate(VIP_LIKE_COUNT)
+                        else:
+                            notes.append("红心VIP单曲：红心失败（接口未返回成功）")
+
+                # 2b) 进度 3/3 → 领奖并核验 +3 到账
+                if rate >= VIP_LIKE_COUNT or status == 100:
+                    ok, meta = self._vip_claim_red(today, today_score, growth)
+                    if meta:
+                        rec["growth_after"] = meta.get("growth")
+                        if meta.get("today_score") is not None:
+                            today_score = meta["today_score"]
+                            growth = meta.get("growth")
+                    if ok:
+                        rec["claimed"] = True
+                        notes.append("红心VIP单曲：任务 3/3 完成，已领取并核验 +%d 成长值到账" % VIP_LIKE_WORTH)
+                    else:
+                        notes.append("红心VIP单曲：进度已 3/3，但本次未核验到 +3 到账（保留红心，稍后重试）")
+                else:
+                    notes.append("红心VIP单曲：红心后进度 %d/3（服务端延迟），保留红心，稍后重试" % rate)
+
+            # 2c) 已领取 → 取消临时红心（保留 keep），并写入次日复核
+            if rec.get("claimed"):
+                can_cancel = bool(state.get("cancel_enabled", True)) and VIP_LIKE_CANCEL
+                cancel_ids = [sid for sid in rec_ids if sid in liked and sid not in keep] if can_cancel else []
                 canceled = self._vip_like(cancel_ids, like=False, label="取消红心") if cancel_ids else []
+                for sid in canceled:
+                    rec_ids = [x for x in rec_ids if x != sid]
                 if canceled:
                     state["watch"] = {
-                        "date": pdate, "ids": canceled,
+                        "date": today, "ids": canceled,
                         "check_on": _date_shift(today, 1), "growth_after": growth,
                     }
-                    notes.append("红心VIP单曲：已取消临时红心 %d 首（%s），明天复核是否扣回" % (
+                    notes.append("红心VIP单曲：已取消临时红心 %d 首（%s），次日复核是否扣回" % (
                         len(canceled), "、".join(str(s) for s in canceled)))
-                elif not can_cancel:
+                elif cancel_ids:
+                    notes.append("红心VIP单曲：取消临时红心失败，保留红心")
+                elif not can_cancel and rec_ids:
                     notes.append("红心VIP单曲：红心保留（自动取消已关闭）")
-                state["pending"] = None
-                pending = None
-            else:
-                age = _date_diff(pdate, today)
-                notes.append("红心VIP单曲：%s 的成长值尚未到账（%d 天前完成），保留红心等待结算，今日不叠加新歌" % (pdate, age))
-                blocked_by_pending = True
-                if age >= 2:
-                    state["stalled"] = True
 
-        # 3) 今日任务
-        row = next(
-            (item for item in self._vip_task_rows()
-             if (item.get("basicMissionDTO") or {}).get("actionType") == VIP_LIKE_ACTION),
-            None,
-        )
-        if row is None:
-            print("  [账号%d] 会员成长值任务：今日无「红心会员单曲」任务" % self.index, flush=True)
-        else:
-            try:
-                rate = int(row.get("progressRate") or 0)
-            except (TypeError, ValueError):
-                rate = 0
-            playlist_id = self._task_playlist_id(row)
-            if rate > 0:
-                if pending and pending.get("date") == today:
-                    have = [sid for sid in pending.get("ids") or [] if sid in liked]
-                    need = VIP_LIKE_COUNT - len(have)
-                    if need > 0:
-                        fill = self._vip_pick(playlist_id, liked, excluded | keep, need)
-                        added = self._vip_like(fill, label="补足红心")
-                        if added:
-                            pending["ids"] = list(pending.get("ids") or []) + added
-                            excluded |= set(added)
-                            notes.append("红心VIP单曲：今日红心缺 %d 首，补足 %d 首（%s）" % (
-                                need, len(added), "、".join(str(s) for s in added)))
-                        else:
-                            notes.append("红心VIP单曲：今日红心不足 3 首，补足失败")
-                else:
-                    state["pending"] = {"date": today, "ids": [], "growth_before": growth, "today_before": today_score}
-                    notes.append("红心VIP单曲：今日任务已完成（进度 %d），等结算核验" % rate)
-            elif blocked_by_pending:
-                pass  # 昨日奖励未结算，今天先不叠加红心
-            else:
-                picked = self._vip_pick(playlist_id, liked, excluded | keep, VIP_LIKE_COUNT)
-                if not picked:
-                    notes.append("红心VIP单曲：任务歌单没有可用的新歌（已避开历史用过的歌）")
-                else:
-                    added = self._vip_like(picked, label="红心歌曲")
-                    if added:
-                        time.sleep(5.0)
-                        row2 = next(
-                            (item for item in self._vip_task_rows()
-                             if (item.get("basicMissionDTO") or {}).get("actionType") == VIP_LIKE_ACTION),
-                            None,
-                        )
-                        try:
-                            rate2 = int((row2 or {}).get("progressRate") or 0)
-                        except (TypeError, ValueError):
-                            rate2 = 0
-                        excluded |= set(added)
-                        state["pending"] = {
-                            "date": today, "ids": added,
-                            "growth_before": growth, "today_before": today_score,
-                        }
-                        notes.append("红心VIP单曲：已红心 %d 首（%s），任务进度%s；明日核验 +3 到账后取消" % (
-                            len(added), "、".join(str(s) for s in added), "已完成" if rate2 > 0 else "待确认"))
-                    else:
-                        notes.append("红心VIP单曲：红心失败（接口未返回成功）")
-
+        rec["ids"] = rec_ids
+        state["today"] = rec
         state["excluded"] = sorted(excluded)
         state["last_check"] = {"date": today, "growth": growth, "today_score": today_score}
         history = state.get("history") if isinstance(state.get("history"), list) else []
         history.append({
             "date": today, "growth": growth, "today_score": today_score,
-            "pending": state.get("pending"), "watch": state.get("watch"),
-            "notes": notes,
+            "today": rec, "watch": state.get("watch"), "notes": notes,
         })
         state["history"] = history[-30:]
         self._vip_state_save(state)

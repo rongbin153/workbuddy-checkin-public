@@ -33,7 +33,7 @@ for d in acc._vip_growth_details(8):
     print("D|%s|%+d|%s" % (time.strftime("%m-%d %H:%M", time.localtime(d["time"] / 1000)), d["point"], d["descript"]))
 
 liked = acc._liked_song_ids()
-print("=== liked n=%d" % len(liked))
+print("=== liked n=%d has255858=%s has28283344=%s has316793=%s" % (len(liked), 255858 in liked, 28283344 in liked, 316793 in liked))
 red = next((r for r in rows if (r.get("basicMissionDTO") or {}).get("actionType") == VIP_LIKE_ACTION), None)
 if red is not None and (red.get("basicMissionDTO") or {}).get("schemaContent"):
     schema = json.loads((red.get("basicMissionDTO") or {}).get("schemaContent") or "{}")
