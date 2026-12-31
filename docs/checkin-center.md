@@ -39,6 +39,14 @@
 - 网易云 Cookie 约两周过期；B站 Cookie 数周至数月；豆包 Cookie 数周。失效时按 README 重新复制并更新对应 Secret。
 - 仓库连续 60 天无提交会被 GitHub 暂停 schedule：触发一次空提交或手动 Run workflow 即可恢复。
 
+## 监控面板（数据面板）
+
+- 在线版（GitHub Pages，手机也能看）：https://rongbin153.github.io/workbuddy-checkin-public/
+- 本地版：`dashboard/index.html`（双击用浏览器打开；内嵌离线快照，打开时自动从 GitHub 拉取最新 `status/status.json`）
+- 数据链路：`.github/workflows/monitor.yml` 每 2 小时（北京时间偶数整点）运行 `scripts/collect_status.py`，解析各平台最近一次成功运行的日志并生成 `status/status.json` 后自动提交回仓库；面板读取该文件渲染。
+- 面板内容：每个平台最近运行 / 下次预计 / 指标（WorkBuddy 积分余额、网易云云贝、B站经验等）/ 检查项 / 待人工活动 / 凭据有效期进度条 / 最近 8 次运行历史；最近一次失败、超过 24 小时无成功记录、凭据剩余不足 7 天时在顶部用红色或黄色提示并附「解决办法」。
+- 豆包当前在面板中标记为「已搁置」（活动页要求官方电脑客户端且将于 1 月 15 日下线）。
+
 ## 来源与许可
 
 - WorkBuddy 脚本：`chengguihub/workbuddy-checkin-public`（MIT）
