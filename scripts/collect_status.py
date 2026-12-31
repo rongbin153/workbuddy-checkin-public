@@ -92,7 +92,7 @@ def vip_task_report(vip_state: dict, run_url: str | None) -> tuple[list, list, l
     if not vip_state:
         return metrics, checks, alerts
     lc = vip_state.get("last_check") if isinstance(vip_state.get("last_check"), dict) else {}
-    pending = vip_state.get("pending") if isinstance(vip_state.get("pending"), dict) else None
+    today = vip_state.get("today") if isinstance(vip_state.get("today"), dict) else None
     watch = vip_state.get("watch") if isinstance(vip_state.get("watch"), dict) else None
     history = vip_state.get("history") if isinstance(vip_state.get("history"), list) else []
     notes = []
@@ -106,31 +106,40 @@ def vip_task_report(vip_state: dict, run_url: str | None) -> tuple[list, list, l
         metrics.append({"label": "今日成长值", "value": "+%s" % lc["today_score"], "unit": "", "tone": "good"})
 
     red_state, red_detail = "info", "今日暂无记录"
-    if pending and pending.get("date"):
-        red_detail = "%s 已红心 %d 首，等次日结算核验 +3 成长值" % (pending.get("date"), len(pending.get("ids") or []))
-    if watch:
-        red_detail = "已取消临时红心，%s 复核是否扣回" % watch.get("check_on")
-    warn_keys = ("尚未到账", "被扣回 -", "停止自动取消", "未到账（")
-    ok_keys = ("已到账", "未被扣回", "已红心", "补足", "已完成", "任务进度")
+    if isinstance(today, dict) and today.get("date"):
+        n = len(today.get("ids") or [])
+        if today.get("claimed"):
+            red_state = "ok"
+            red_detail = "%s：红心 %d 首 → 领取 +3 → 已取消临时红心%s" % (
+                today.get("date"), n,
+                "（%s 复核是否扣回）" % watch.get("check_on") if watch else "")
+        else:
+            red_detail = "%s：已红心 %d 首，等待进度 3/3 与领取核验" % (today.get("date"), n)
+            if watch:
+                red_detail = "已取消临时红心，%s 复核是否扣回" % watch.get("check_on")
+    warn_keys = ("尚未到账", "未核验到", "被扣回 -", "保留红心，稍后重试", "红心失败", "没有可用的新歌")
+    ok_keys = ("已核验到账", "已领取并核验", "未被扣回", "已取消临时红心", "已红心")
     warn_note = next((n for n in reversed(notes) if any(k in str(n) for k in warn_keys)), None)
     ok_note = next((n for n in reversed(notes) if any(k in str(n) for k in ok_keys)), None)
     if warn_note:
         red_state, red_detail = "warn", str(warn_note)
-    elif ok_note:
+    elif ok_note and red_state != "ok":
         red_state, red_detail = "ok", str(ok_note)
+    elif ok_note and red_state == "ok" and not (isinstance(today, dict) and today.get("claimed")):
+        red_detail = str(ok_note)
     checks.append({"label": "红心任务", "state": red_state, "detail": red_detail})
     cancel_on = vip_state.get("cancel_enabled", True)
     checks.append({
         "label": "红心策略", "state": "ok" if cancel_on else "warn",
-        "detail": "先红心→核验 +3 到账→再取消临时红心（历史用过的歌永不复用）" if cancel_on
-        else "已停止自动取消：复核发现扣回时保留红心",
+        "detail": "红心 3 首 → 服务端进度 3/3 → 一键领取并核验 +3 到账 → 取消临时红心（次日复核不扣回；历史用过的歌不复用）"
+        if cancel_on else "已停止自动取消：复核发现扣回时保留红心",
     })
     for note in notes:
-        if any(k in str(note) for k in ("尚未到账", "未到账（")):
+        if any(k in str(note) for k in ("尚未到账", "未核验到")):
             alerts.append({
-                "level": "warn", "title": "红心任务成长值尚未到账",
+                "level": "warn", "title": "红心任务 +3 成长值尚未核验到账",
                 "detail": str(note),
-                "fix": "每天 12:00 会自动复查；若连续 2 天未到账会停止红心并在这里提醒。也可在网易云 App 会员中心看该任务是否显示领取。",
+                "fix": "每天 12:00 会自动重试：探针实测需进度 3/3 后再调一次一键领取才会记入成长值；若下个整点仍未到账，请到网易云 App 会员中心确认该任务状态。",
                 "run_url": run_url,
             })
         if "被扣回 -" in str(note) and "已停止" in str(note):
@@ -140,13 +149,6 @@ def vip_task_report(vip_state: dict, run_url: str | None) -> tuple[list, list, l
                 "fix": "已自动恢复红心并停用取消策略；之后会保留红心，不再自动取消。",
                 "run_url": run_url,
             })
-    if vip_state.get("stalled") and not any("到账" in str(n) for n in notes):
-        alerts.append({
-            "level": "warn", "title": "红心任务奖励连续未到账",
-            "detail": "红心任务完成后超过 2 天仍未见成长值到账，今日已暂停红心。",
-            "fix": "到网易云 App 会员中心确认任务状态；需要时可在面板联系 WorkBuddy 调整策略。",
-            "run_url": run_url,
-        })
     return metrics, checks, alerts
 
 
