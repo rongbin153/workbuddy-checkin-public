@@ -37,6 +37,8 @@ jobs:
       NETEASE_FREE_LISTEN_MINUTES: "0"
       NETEASE_YUNBEI_EXTRA: "1"
       NETEASE_VIP_REWARD: "1"
+      # 黑胶会员成长值日常任务：自动红心 3 首会员单曲（+3 成长值/天）
+      NETEASE_VIP_TASK: "1"
       # 按用户要求精简：B站不投币、不点亮粉丝牌，仅保留基础签到/经验任务
       BILIBILI_SHARE: "1"
       BILIBILI_COIN_MAX: "0"

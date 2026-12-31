@@ -36,6 +36,14 @@ YUNBEI_TASK_ENABLED = (env("NETEASE_YUNBEI_TASK", "1") or "1").strip().lower() n
 YUNBEI_TASK_KEYWORD = env("NETEASE_YUNBEI_TASK_KEYWORD", "") or ""
 # 会员任务奖励一键领取；没有会员或没有可领项时接口会返回非 0，按软失败处理。
 VIP_REWARD_ENABLED = (env("NETEASE_VIP_REWARD", "1") or "1").strip().lower() not in ("0", "false", "off", "no")
+# 黑胶会员成长值日常任务：自动完成「红心3首会员单曲」（+3 成长值/天）。
+# 只做接口能自动完成的一项；其余「开机启动图 / 福利券 / 小红书关注 / 站外分享」需要 App 端操作。
+VIP_TASK_ENABLED = (env("NETEASE_VIP_TASK", "1") or "1").strip().lower() not in ("0", "false", "off", "no")
+VIP_LIKE_ACTION = "vip_growth_redot_song_add"
+VIP_LIKE_COUNT = 3
+VIP_LIKE_FALLBACK_PLAYLIST = "8402996200"
+# 红心后是否保留红心（默认保留，避免任务进度回滚；设为 0 则在下次运行前改回取消红心）
+VIP_LIKE_KEEP = (env("NETEASE_VIP_LIKE_KEEP", "1") or "1").strip().lower() not in ("0", "false", "off", "no")
 # 小众听歌：默认关闭。每首约 150 云贝，单日最多 10 次；实测 35 秒间隔只计
 # 3/9，180 秒间隔才正常计数，因此默认 5 次、间隔 180 秒。
 INDIE_LISTEN_ENABLED = (env("NETEASE_INDIE_LISTEN", "0") or "0").strip().lower() not in ("0", "false", "off", "no")
@@ -177,6 +185,7 @@ class NeteaseAccount:
         self.nightly_record: dict | None = None
         self._task_last = 0.0
         self.task_blocked = False
+        self._vip_like_undo: list[int] = []
 
     def call(self, method: str, path: str, *, query_cookie: bool = False, label: str = "", soft: bool = False, quiet: bool = False, **kwargs) -> dict:
         url = self.base + path
@@ -257,9 +266,127 @@ class NeteaseAccount:
         except (KeyError, TypeError, ValueError):
             return None
 
+    def _vip_task_rows(self) -> list[dict]:
+        """新版会员任务中心（周期任务 + 每日任务）；失败返回空列表。"""
+        payload = self.call(
+            "POST", "/vip/tasks/v1", soft=True, quiet=True, label="会员成长值任务",
+            json={"id": self.uid},
+        )
+        rows = payload.get("data") if isinstance(payload, dict) else None
+        return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+    def _task_playlist_id(self, row: dict) -> str:
+        basic = row.get("basicMissionDTO") or {}
+        try:
+            schema = json.loads(basic.get("schemaContent") or "{}")
+        except Exception:  # noqa: BLE001
+            schema = {}
+        jump = str(schema.get("jumpUrl") or basic.get("jumpUrl") or "")
+        if "playlist/" in jump:
+            tail = jump.split("playlist/", 1)[1]
+            digits = ""
+            for ch in tail:
+                if ch.isdigit():
+                    digits += ch
+                else:
+                    break
+            if digits:
+                return digits
+        return VIP_LIKE_FALLBACK_PLAYLIST
+
+    def _playlist_song_ids(self, playlist_id: str, limit: int = 60) -> list[int]:
+        """取任务歌单曲目；优先 /playlist/track/all，失败回退 /playlist/detail。"""
+        payload = self.call(
+            "GET", "/playlist/track/all", query_cookie=True, soft=True, quiet=True,
+            label="任务歌单", params={"id": playlist_id, "limit": str(limit)},
+        )
+        songs = payload.get("songs") if isinstance(payload, dict) else None
+        if isinstance(songs, list) and songs:
+            return [int(song["id"]) for song in songs if isinstance(song, dict) and song.get("id")]
+        payload = self.call(
+            "GET", "/playlist/detail", query_cookie=True, soft=True, quiet=True,
+            label="任务歌单", params={"id": playlist_id},
+        )
+        playlist = payload.get("playlist") if isinstance(payload, dict) else None
+        raw = (playlist or {}).get("tracks") or (playlist or {}).get("trackIds") or []
+        ids: list[int] = []
+        for item in raw:
+            if isinstance(item, dict) and item.get("id"):
+                ids.append(int(item["id"]))
+            if len(ids) >= limit:
+                break
+        return ids
+
+    def _liked_song_ids(self) -> set[int]:
+        payload = self.call(
+            "GET", "/song/like/get", query_cookie=True, soft=True, quiet=True, label="红心列表",
+            params={"uid": str(self.uid)},
+        )
+        ids = payload.get("ids") if isinstance(payload, dict) else None
+        return {int(song_id) for song_id in ids if song_id} if isinstance(ids, list) else set()
+
+    def vip_tasks(self) -> None:
+        """黑胶会员成长值日常任务：自动红心 3 首会员单曲（+3 成长值）。
+
+        会员任务中心（/vip/tasks/v1）对已完成/未完成任务返回的状态字段相同，
+        无法靠状态跳过；这里按任务定义直接执行幂等动作，领奖交给 vip_reward()。
+        """
+        if not VIP_TASK_ENABLED:
+            return
+        rows = self._vip_task_rows()
+        if not rows:
+            print("  [账号%d] 会员成长值任务：任务列表不可用，跳过" % self.index, flush=True)
+            return
+        row = next(
+            (item for item in rows
+             if (item.get("basicMissionDTO") or {}).get("actionType") == VIP_LIKE_ACTION),
+            None,
+        )
+        if row is None:
+            print("  [账号%d] 会员成长值任务：今日无「红心会员单曲」任务" % self.index, flush=True)
+            return
+        playlist_id = self._task_playlist_id(row)
+        try:
+            liked = self._liked_song_ids()
+            song_ids = self._playlist_song_ids(playlist_id)
+            candidates = [sid for sid in song_ids if sid not in liked][:VIP_LIKE_COUNT]
+            if not candidates:
+                self.notes.append("红心VIP单曲：任务歌单没有可红心的新歌")
+                return
+            done: list[int] = []
+            for sid in candidates:
+                resp = self.call(
+                    "POST", "/song/like", soft=True, quiet=True, label="红心歌曲",
+                    json={"trackId": sid, "like": "true", "time": "3"},
+                )
+                if isinstance(resp, dict) and resp.get("code") in (200, 0):
+                    done.append(sid)
+                    if not VIP_LIKE_KEEP:
+                        self._vip_like_undo.append(sid)
+                time.sleep(1.0)
+            if done:
+                self.notes.append("红心VIP单曲：已红心 %d 首（%s）" % (
+                    len(done), "、".join(str(sid) for sid in done)))
+                time.sleep(2.0)
+            else:
+                self.notes.append("红心VIP单曲：红心失败（接口未返回成功）")
+        except Exception as exc:  # noqa: BLE001 - 单个任务失败不影响其他签到
+            self.notes.append("红心VIP单曲：异常（%s）" % type(exc).__name__)
+
+    def _vip_like_cleanup(self) -> None:
+        """领奖后取消临时红心（NETEASE_VIP_LIKE_KEEP=0 时启用）。"""
+        while self._vip_like_undo:
+            sid = self._vip_like_undo.pop(0)
+            self.call(
+                "POST", "/song/like", soft=True, quiet=True, label="取消红心",
+                json={"trackId": sid, "like": "false", "time": "3"},
+            )
+            time.sleep(0.8)
+
     def vip_reward(self) -> None:
         """一键领取会员成长值/等级任务奖励；没有可领项时静默跳过。"""
         if not VIP_REWARD_ENABLED:
+            self._vip_like_cleanup()
             return
         before = self._growth_point()
         payload = self.call("POST", "/vip/growthpoint/getall", label="会员任务奖励", soft=True)
@@ -277,6 +404,7 @@ class NeteaseAccount:
                 self.notes.append("会员任务奖励：已领取（+成长值）")
         else:
             self.notes.append("会员任务奖励：%s（+0 成长值）" % summarize(payload))
+        self._vip_like_cleanup()
 
     def yunbei_sign(self) -> None:
         sign = self.call("POST", "/yunbei/sign", query_cookie=True, label="云贝签到")
@@ -1446,6 +1574,7 @@ class NeteaseAccount:
         if not isinstance(payload, dict) or not (payload.get("account") or payload.get("profile")):
             return False
         self.vip_sign()
+        self.vip_tasks()
         self.vip_reward()
         self.yunbei_sign()
         if SCROBBLE_ENABLED:
