@@ -634,7 +634,7 @@ class NeteaseAccount:
                         if added:
                             pending["ids"] = list(pending.get("ids") or []) + added
                             excluded |= set(added)
-                            notes.append("红心VIP单曲：今日已有 %d 首红心被取消，补足 %d 首（%s）" % (
+                            notes.append("红心VIP单曲：今日红心缺 %d 首，补足 %d 首（%s）" % (
                                 need, len(added), "、".join(str(s) for s in added)))
                         else:
                             notes.append("红心VIP单曲：今日红心不足 3 首，补足失败")
