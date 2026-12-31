@@ -1937,12 +1937,23 @@ def browser_checkin(
     budget_s = max(30.0, timeout_ms / 1000.0)
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=headless, args=["--no-sandbox", "--disable-dev-shm-usage"])
+        browser = pw.chromium.launch(
+            headless=headless,
+            args=[
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-blink-features=AutomationControlled",
+            ],
+        )
         try:
             context = browser.new_context(
                 user_agent=account.user_agent,
                 viewport={"width": 1360, "height": 900},
                 locale="zh-CN",
+            )
+            # 隐藏自动化特征，降低 headless 被风控拒绝（签到失败，请稍后重试）的概率
+            context.add_init_script(
+                "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
             )
             for name, value in (account.cookie_pairs or {}).items():
                 context.add_cookies([{
