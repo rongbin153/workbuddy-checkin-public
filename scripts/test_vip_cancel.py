@@ -37,9 +37,14 @@ liked = acc._liked_song_ids()
 print("liked n=%d has_target=%s" % (len(liked), TARGET in liked), flush=True)
 show("取消前")
 
+print("uid=", acc.uid, flush=True)
 resp = acc.call("POST", "/song/like", soft=True, quiet=True, label="取消红心",
-                json={"trackId": TARGET, "like": "false", "time": "3"})
-print("cancel resp=", json.dumps(resp, ensure_ascii=False)[:200], flush=True)
+                json={"trackId": TARGET, "userid": acc.uid, "like": "false"})
+print("cancel(/song/like+userid) resp=", json.dumps(resp, ensure_ascii=False)[:200], flush=True)
+if not (isinstance(resp, dict) and resp.get("code") in (200, 0)):
+    resp2 = acc.call("POST", "/like", soft=True, quiet=True, label="取消红心2",
+                     json={"id": TARGET, "like": "false"})
+    print("cancel(/like) resp=", json.dumps(resp2, ensure_ascii=False)[:200], flush=True)
 time.sleep(2)
 liked = acc._liked_song_ids()
 print("after cancel liked n=%d has_target=%s" % (len(liked), TARGET in liked), flush=True)
