@@ -318,12 +318,16 @@ class NeteaseAccount:
         return ids
 
     def _liked_song_ids(self) -> set[int]:
-        payload = self.call(
-            "GET", "/song/like/get", query_cookie=True, soft=True, quiet=True, label="红心列表",
-            params={"uid": str(self.uid)},
-        )
-        ids = payload.get("ids") if isinstance(payload, dict) else None
-        return {int(song_id) for song_id in ids if song_id} if isinstance(ids, list) else set()
+        """取当前红心歌曲 ID 集合；优先复用已跑通的直连接口，失败回退 api-enhanced /likelist。"""
+        try:
+            return self._liked_ids()
+        except Exception:  # noqa: BLE001
+            payload = self.call(
+                "GET", "/likelist", query_cookie=True, soft=True, quiet=True, label="红心列表",
+                params={"uid": str(self.uid)},
+            )
+            ids = payload.get("ids") if isinstance(payload, dict) else None
+            return {int(song_id) for song_id in ids if song_id} if isinstance(ids, list) else set()
 
     def vip_tasks(self) -> None:
         """黑胶会员成长值日常任务：自动红心 3 首会员单曲（+3 成长值）。
@@ -356,13 +360,16 @@ class NeteaseAccount:
             done: list[int] = []
             for sid in candidates:
                 resp = self.call(
-                    "POST", "/song/like", soft=True, quiet=True, label="红心歌曲",
-                    json={"trackId": sid, "like": "true", "time": "3"},
+                    "POST", "/like", soft=True, quiet=True, label="红心歌曲",
+                    json={"id": sid, "like": "true"},
                 )
                 if isinstance(resp, dict) and resp.get("code") in (200, 0):
                     done.append(sid)
                     if not VIP_LIKE_KEEP:
                         self._vip_like_undo.append(sid)
+                else:
+                    print("  [账号%d] 红心歌曲 %s 返回：%s" % (
+                        self.index, sid, summarize(resp)), flush=True)
                 time.sleep(1.0)
             if done:
                 self.notes.append("红心VIP单曲：已红心 %d 首（%s）" % (
@@ -378,8 +385,8 @@ class NeteaseAccount:
         while self._vip_like_undo:
             sid = self._vip_like_undo.pop(0)
             self.call(
-                "POST", "/song/like", soft=True, quiet=True, label="取消红心",
-                json={"trackId": sid, "like": "false", "time": "3"},
+                "POST", "/like", soft=True, quiet=True, label="取消红心",
+                json={"id": sid, "like": "false"},
             )
             time.sleep(0.8)
 
