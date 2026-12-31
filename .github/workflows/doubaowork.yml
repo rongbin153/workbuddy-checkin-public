@@ -25,7 +25,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       TZ: Asia/Shanghai
     steps:
@@ -62,7 +62,10 @@ jobs:
           DOUBAOWORK_NO_NOTIFY: "1"
         run: python doubaowork/doubaowork_daily.py --query
 
-      - name: Claim daily reward
+      # 1) 先走纯 HTTP：任务中心（工作领域上报/里程碑领奖）纯 HTTP 可用
+      - name: Claim daily reward (HTTP)
+        id: http_claim
+        continue-on-error: true
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'claim' }}
         env:
           DOUBAOWORK_COOKIES: ${{ secrets.DOUBAOWORK_COOKIES }}
@@ -74,6 +77,49 @@ jobs:
           DOUBAOWORK_CAMPAIGN_GROUP: ${{ vars.DOUBAOWORK_CAMPAIGN_GROUP || 'pc_incentive_task_mvp_v3' }}
           DOUBAOWORK_NO_NOTIFY: "1"
         run: python doubaowork/doubaowork_daily.py
+
+      # 2) HTTP 失败（SDK 签名拦截）→ Playwright 无头浏览器打开活动页点签到
+      - name: Install Playwright Chromium (browser fallback)
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.mode == 'claim') && steps.http_claim.outcome == 'failure' }}
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Claim daily reward (browser fallback)
+        id: browser_claim
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.mode == 'claim') && steps.http_claim.outcome == 'failure' }}
+        env:
+          DOUBAOWORK_COOKIES: ${{ secrets.DOUBAOWORK_COOKIES }}
+          DOUBAOWORK_COOKIE: ${{ secrets.DOUBAOWORK_COOKIE }}
+          DOUBAOWORK_DEVICE_ID: ${{ secrets.DOUBAOWORK_DEVICE_ID }}
+          DOUBAOWORK_WEB_ID: ${{ secrets.DOUBAOWORK_WEB_ID }}
+          DOUBAOWORK_FINGERPRINT: ${{ secrets.DOUBAOWORK_FINGERPRINT }}
+          DOUBAOWORK_PROXY: ${{ secrets.DOUBAOWORK_PROXY }}
+          DOUBAOWORK_NO_NOTIFY: "1"
+        run: python doubaowork/doubaowork_daily.py --browser
+
+      # 3) 浏览器点完之后再跑一次纯 HTTP，收任务中心可领奖励（失败不阻断）
+      - name: Retry HTTP tasks after browser check-in
+        continue-on-error: true
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.mode == 'claim') && steps.http_claim.outcome == 'failure' && steps.browser_claim.outcome == 'success' }}
+        env:
+          DOUBAOWORK_COOKIES: ${{ secrets.DOUBAOWORK_COOKIES }}
+          DOUBAOWORK_COOKIE: ${{ secrets.DOUBAOWORK_COOKIE }}
+          DOUBAOWORK_DEVICE_ID: ${{ secrets.DOUBAOWORK_DEVICE_ID }}
+          DOUBAOWORK_WEB_ID: ${{ secrets.DOUBAOWORK_WEB_ID }}
+          DOUBAOWORK_FINGERPRINT: ${{ secrets.DOUBAOWORK_FINGERPRINT }}
+          DOUBAOWORK_PROXY: ${{ secrets.DOUBAOWORK_PROXY }}
+          DOUBAOWORK_CAMPAIGN_GROUP: ${{ vars.DOUBAOWORK_CAMPAIGN_GROUP || 'pc_incentive_task_mvp_v3' }}
+          DOUBAOWORK_NO_NOTIFY: "1"
+        run: python doubaowork/doubaowork_daily.py
+
+      - name: Upload browser screenshots
+        if: always() && hashFiles('doubaowork/screenshots/*.png') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: doubaowork-screenshots-${{ github.run_id }}
+          path: doubaowork/screenshots/*.png
+          if-no-files-found: ignore
 
       - name: Save Doubao Work check-in ledger
         if: always() && (github.event_name != 'workflow_dispatch' || inputs.mode == 'claim') && hashFiles('doubaowork/doubaowork_state.json') != ''
