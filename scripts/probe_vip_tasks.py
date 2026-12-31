@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""临时探针：核对红心成长值任务（已完成待领取）用什么接口/ID 能领到。"""
+"""临时探针：用 weapi 核对新版会员成长任务阶段状态并尝试领取。"""
 from __future__ import annotations
 
 import json
@@ -22,47 +22,31 @@ def growth(account: NeteaseAccount) -> int | None:
         return None
 
 
-def show(title: str, payload) -> None:
-    text = json.dumps(payload, ensure_ascii=False)[:800]
-    print("%s => %s" % (title, text), flush=True)
-
-
 def main() -> int:
     base = env("NETEASE_API_BASE")
     accounts = [row for row in split_accounts(env("NETEASE_ACCOUNTS"), 2) if row[0]]
     account = NeteaseAccount(base, accounts[0][0], accounts[0][1], 1)
     account.account_info()
-    uid = account.uid
 
-    rows = account.call("POST", "/vip/tasks/v1", soft=True, quiet=True, json={"id": uid})
-    row = next((r for r in ((rows or {}).get("data") or [])
-                if ((r.get("basicMissionDTO") or {}).get("actionType") == "vip_growth_redot_song_add")), None)
-    mission_id = (row or {}).get("basicMissionDTO", {}).get("missionId")
-    stages = (row or {}).get("stageProgressDTOS") or [{}]
-    reward_id = stages[0].get("rewardId") if stages else None
-    print("missionId=%s rewardId=%s rate=%s" % (mission_id, reward_id, (row or {}).get("progressRate")), flush=True)
-    print("before=%s time=%s" % (growth(account), time.strftime("%H:%M:%S")), flush=True)
+    print("before=%s" % growth(account), flush=True)
+    payload = account.weapi_post("/weapi/middle/vip/mission/user/progress/list", {}, quiet=True, label="weapi任务")
+    print("weapi code=%s msg=%s" % (payload.get("code"), payload.get("message")), flush=True)
+    for mission in (payload.get("data") or []):
+        if not isinstance(mission, dict):
+            continue
+        basic = mission.get("basicMissionDTO") or {}
+        for stage in (mission.get("stageProgressDTOS") or []):
+            if not isinstance(stage, dict):
+                continue
+            print("- %s | rate=%s | stageStatus=%s | worth=%s | userRewardId=%s | userProgressId=%s" % (
+                basic.get("name"), mission.get("progressRate"), stage.get("stageStatus"),
+                stage.get("worth"), stage.get("userRewardId"), stage.get("userProgressId")), flush=True)
 
-    payload = account.call("POST", "/vip/growthpoint/getall", soft=True, quiet=True)
-    show("getall", payload)
-    after = growth(account)
-    print("after getall = %s" % after, flush=True)
-
-    if after == 370 or after is None:
-        payload = account.call("POST", "/vip/growthpoint/get", soft=True, quiet=True,
-                               json={"ids": str(mission_id)})
-        show("get(missionId)", payload)
-        after2 = growth(account)
-        print("after get(missionId) = %s" % after2, flush=True)
-        if after2 == 370 or after2 is None:
-            payload = account.call("POST", "/vip/growthpoint/get", soft=True, quiet=True,
-                                   json={"ids": str(reward_id)})
-            show("get(rewardId)", payload)
-            print("after get(rewardId) = %s" % growth(account), flush=True)
-
+    account.vip_mission_reward()
+    print("notes=%s" % account.notes, flush=True)
+    print("after=%s time=%s" % (growth(account), time.strftime("%H:%M:%S")), flush=True)
     details = account.call("GET", "/vip/growthpoint/details", query_cookie=True, soft=True, quiet=True,
                            params={"limit": 5, "offset": 0})
-    print("=== latest details ===", flush=True)
     for item in (((details or {}).get("data") or {}).get("details") or []):
         print("%s | +%s | %s" % (
             time.strftime("%m-%d %H:%M", time.localtime(int(item.get("time", 0)) / 1000)),

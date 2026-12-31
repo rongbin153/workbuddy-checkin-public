@@ -119,6 +119,39 @@ def _pkcs7(data: bytes) -> bytes:
     return data + bytes([pad]) * pad
 
 
+# 新版会员中心成长任务（weapi）：api-enhanced 未收录 reward/receive，这里本地加密直连 interface3。
+WEAPI_HOST = "https://interface3.music.163.com"
+WEAPI_PRESET_KEY = "0CoJUm6Qyw8W8jud"
+WEAPI_IV = b"0102030405060708"
+WEAPI_PUBLIC_KEY_PEM = (
+    "-----BEGIN PUBLIC KEY-----\n"
+    "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDgtQn2JZ34ZC28NWYpAUd98iZ37BUrX/aKzmFbt7cl"
+    "FSs6sXqHauqKWqdtLkF2KexO40H1YTX8z2lSgBBOAxLsvaklV8k4cBFK9snQXE9/DDaFt6Rr7iVZMldcz"
+    "hC0JNgTz+SHXT6CBHuX3e9SdB1Ua44oncaTWz7OBGLbCiK45wIDAQAB\n"
+    "-----END PUBLIC KEY-----"
+)
+
+
+def _weapi_encrypt(payload: dict) -> dict:
+    """网易云 weapi 加密：AES-CBC 双层 + 无填充 RSA（对齐 api-enhanced util/crypto.js）。"""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    def aes_cbc(text: str, key: str) -> str:
+        raw = text.encode("utf-8")
+        raw += bytes([16 - len(raw) % 16]) * (16 - len(raw) % 16)
+        encryptor = Cipher(algorithms.AES(key.encode("utf-8")), modes.CBC(WEAPI_IV)).encryptor()
+        return base64.b64encode(encryptor.update(raw) + encryptor.finalize()).decode("ascii")
+
+    alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    secret = "".join(secrets.choice(alphabet) for _ in range(16))
+    text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    params = aes_cbc(aes_cbc(text, WEAPI_PRESET_KEY), secret)
+    numbers = serialization.load_pem_public_key(WEAPI_PUBLIC_KEY_PEM.encode("ascii")).public_numbers()
+    encrypted = pow(int.from_bytes(secret[::-1].encode("utf-8"), "big"), numbers.e, numbers.n)
+    return {"params": params, "encSecKey": format(encrypted, "x").zfill(256)}
+
+
 def _eapi_encrypt(url: str, payload: dict) -> str:
     """网易云 eapi：AES-ECB + MD5 摘要，返回 hex params。"""
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
@@ -265,6 +298,81 @@ class NeteaseAccount:
             return int(((data or {}).get("userLevel") or {})["growthPoint"])
         except (KeyError, TypeError, ValueError):
             return None
+
+    def weapi_post(self, path: str, payload: dict | None = None, *, quiet: bool = True,
+                   label: str = "", soft: bool = True) -> dict:
+        """直接走 interface3 的 weapi 通道（api-enhanced 未收录的接口用）。"""
+        body = dict(payload or {})
+        csrf = _cookie_value(self.cookie, "__csrf")
+        if csrf:
+            body.setdefault("csrf_token", csrf)
+        form = _weapi_encrypt(body)
+        session = make_session({
+            "Cookie": self.cookie,
+            "Referer": "https://music.163.com/",
+            "Origin": "https://music.163.com",
+        })
+        try:
+            response = session.post(WEAPI_HOST + path, data=form, timeout=30)
+            response.raise_for_status()
+            result = response.json()
+        except Exception as exc:  # noqa: BLE001
+            if not soft:
+                self.failed += 1
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            reason = ("HTTP %s" % status) if status else type(exc).__name__
+            print("  [账号%d] %s 请求失败：%s%s（%s）" % (
+                self.index, label or path, reason, _error_detail(exc, self.cookie), path), flush=True)
+            return {}
+        if not quiet:
+            print("  [账号%d] %s -> %s" % (self.index, label or path, summarize(result)), flush=True)
+        return result if isinstance(result, dict) else {"data": result}
+
+    def vip_mission_reward(self) -> None:
+        """领取新版会员成长任务奖励（stageStatus=100 且带 userRewardId/userProgressId）。"""
+        if not VIP_REWARD_ENABLED:
+            return
+        payload = self.weapi_post(
+            "/weapi/middle/vip/mission/user/progress/list", {}, quiet=True, label="会员成长任务"
+        )
+        rows = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            print("  [账号%d] 会员成长任务：任务列表不可用，跳过" % self.index, flush=True)
+            return
+        claimed = 0
+        gained = 0
+        for mission in rows:
+            if not isinstance(mission, dict):
+                continue
+            basic = mission.get("basicMissionDTO") or {}
+            for stage in mission.get("stageProgressDTOS") or []:
+                if not isinstance(stage, dict) or stage.get("stageStatus") != 100:
+                    continue
+                reward_id = stage.get("userRewardId")
+                progress_id = stage.get("userProgressId")
+                if not reward_id or not progress_id:
+                    continue
+                resp = self.weapi_post(
+                    "/weapi/middle/vip/mission/user/reward/receive",
+                    {"userRewardId": str(reward_id), "userProgressId": str(progress_id)},
+                    quiet=True, label="领取成长值",
+                )
+                if isinstance(resp, dict) and resp.get("code") in (200, 0):
+                    claimed += 1
+                    try:
+                        gained += int(stage.get("worth") or stage.get("rewardCount") or 0)
+                    except (TypeError, ValueError):
+                        pass
+                    print("  [账号%d] 会员成长任务[%s]：已领取（+%s 成长值）" % (
+                        self.index, basic.get("name") or "任务",
+                        stage.get("worth") or stage.get("rewardCount") or "?"), flush=True)
+                else:
+                    print("  [账号%d] 会员成长任务[%s]：领取失败（%s）" % (
+                        self.index, basic.get("name") or "任务", summarize(resp)), flush=True)
+        if claimed:
+            self.notes.append("会员成长任务：已领取 %d 项（+%d 成长值）" % (claimed, gained))
+        else:
+            print("  [账号%d] 会员成长任务：暂无可领取奖励" % self.index, flush=True)
 
     def _vip_task_rows(self) -> list[dict]:
         """新版会员任务中心（周期任务 + 每日任务）；失败返回空列表。"""
@@ -1591,6 +1699,7 @@ class NeteaseAccount:
         self.vip_sign()
         self.vip_tasks()
         self.vip_reward()
+        self.vip_mission_reward()
         self.yunbei_sign()
         if SCROBBLE_ENABLED:
             self.scrobble()
