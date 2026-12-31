@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""临时探针：核对黑胶会员成长值任务当前状态（只读 + 尝试官方领奖接口）。"""
+"""临时探针：核对黑胶会员成长值任务当前状态（只读 + 尝试领奖接口）。"""
 import json
 import os
 import sys
@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from checkin.common import env, split_accounts  # noqa: E402
-from checkin.netease import NeteaseAccount, summarize  # noqa: E402
+from checkin.netease import NeteaseAccount  # noqa: E402
 
 YESTERDAY_LIKED = (255858, 108640, 108254)
 
@@ -27,85 +27,95 @@ def main():
         print("missing config")
         return 1
     acc = NeteaseAccount(base, rows[0][0], rows[0][1], 1)
-    info = acc.account_info()
-    print("uid=%s ok=%s" % (acc.uid, bool(info)), flush=True)
+    acc.account_info()
+    print("uid=%s" % acc.uid, flush=True)
 
     def growth(tag):
         print("%s growth=%s" % (tag, acc._growth_point()), flush=True)
 
-    def task_line(tag):
-        row = next(
-            (r for r in acc._vip_task_rows()
-             if (r.get("basicMissionDTO") or {}).get("actionType") == "vip_growth_redot_song_add"),
-            None,
+    growth("T0")
+
+    # 旧版任务列表（/vip/tasks -> weapi level/task/list）
+    old = acc.call("GET", "/vip/tasks", query_cookie=True, soft=True, quiet=True, label="旧任务列表")
+    tasks = old.get("data") if isinstance(old, dict) else None
+    print("old tasks type=%s keys=%s" % (type(tasks).__name__, list(old.keys())[:8]), flush=True)
+    flat = []
+    if isinstance(tasks, list):
+        for seq in tasks:
+            if isinstance(seq, dict) and isinstance(seq.get("taskItems"), list):
+                flat.extend(seq["taskItems"])
+            elif isinstance(seq, dict):
+                flat.append(seq)
+    elif isinstance(tasks, dict):
+        for key in ("taskList", "list", "tasks"):
+            val = tasks.get(key)
+            if isinstance(val, list):
+                flat.extend([v for v in val if isinstance(v, dict)])
+    for item in flat:
+        name = str(item.get("name") or "")
+        if "红心" in name or "会员单曲" in name:
+            print("old item => %s" % brief(item, 600), flush=True)
+    print("old flat count=%d names=%s" % (len(flat), [str(i.get("name"))[:12] for i in flat[:12]]), flush=True)
+    all_unget = []
+    for seq in (tasks if isinstance(tasks, list) else []):
+        if isinstance(seq, dict) and isinstance(seq.get("taskItems"), list):
+            for it in seq["taskItems"]:
+                u = it.get("unGetIds")
+                if u:
+                    all_unget.append((it.get("name"), u))
+    print("old unGetIds=%s" % brief(all_unget, 500), flush=True)
+    if isinstance(tasks, dict):
+        print("old top unGetIds=%s" % brief(tasks.get("unGetIds"), 300), flush=True)
+
+    # 尝试领取：taskIds=missionId
+    for ids_value in ("5045011",):
+        resp = acc.call(
+            "GET", "/vip/growthpoint/get", query_cookie=True, soft=True, quiet=True,
+            label="growthpoint/get", params={"ids": ids_value},
         )
-        if row is None:
-            print("%s task=missing" % tag, flush=True)
-            return
+        print("get ids=%s => %s" % (ids_value, brief(resp, 300)), flush=True)
+        growth("after get ids=" + ids_value)
+
+    # weapi 直连 reward/get
+    resp = acc.weapi_post(
+        "/weapi/vipnewcenter/app/level/task/reward/get", {"taskIds": "5045011"},
+        quiet=True, label="reward/get",
+    )
+    print("weapi reward/get => %s" % brief(resp, 300), flush=True)
+    growth("after reward/get")
+
+    # 再看一次新版任务状态
+    row = next(
+        (r for r in acc._vip_task_rows()
+         if (r.get("basicMissionDTO") or {}).get("actionType") == "vip_growth_redot_song_add"),
+        None,
+    )
+    if row:
         stages = [
-            {
-                "stageStatus": s.get("stageStatus"),
-                "worth": s.get("worth"),
-                "rewardName": s.get("rewardName"),
-                "userRewardId": s.get("userRewardId"),
-                "userProgressId": s.get("userProgressId"),
-            }
+            {"stageStatus": s.get("stageStatus"), "worth": s.get("worth"),
+             "userRewardId": s.get("userRewardId"), "userProgressId": s.get("userProgressId")}
             for s in (row.get("stageProgressDTOS") or [])
         ]
-        print("%s rate=%s missionStatus=%s needToReceive=%s total=%s stages=%s" % (
-            tag, row.get("progressRate"), row.get("missionStatus"),
-            (row.get("basicMissionDTO") or {}).get("needToReceive"),
-            row.get("totalCompleteNum"), brief(stages, 400)), flush=True)
-        return row
+        print("T1 rate=%s missionStatus=%s stages=%s" % (
+            row.get("progressRate"), row.get("missionStatus"), brief(stages, 300)), flush=True)
 
-    growth("T0")
-    row = task_line("T0")
-
-    detail = acc.call(
-        "GET", "/vip/growthpoint/details", query_cookie=True, soft=True, quiet=True,
-        label="成长值明细", params={"limit": "8", "offset": "0"},
-    )
-    print("details keys=%s" % list(detail.keys())[:8], flush=True)
-    print("details raw=%s" % brief(detail, 900), flush=True)
-
+    # 昨日三首现状：是否红心 + 歌曲名/是否 VIP
     liked = acc._liked_song_ids()
-    print("liked_total=%d yesterday_three_in_liked=%s" % (
-        len(liked), [sid in liked for sid in YESTERDAY_LIKED]), flush=True)
-    playlist_id = acc._task_playlist_id(row) if row else "8402996200"
-    songs = acc._playlist_song_ids(playlist_id)
-    print("playlist=%s songs=%d candidates=%d" % (
-        playlist_id, len(songs), len([s for s in songs if s not in liked])), flush=True)
-
-    # 尝试官方批量领取接口（weapi）
-    for path in (
-        "/weapi/vipnewcenter/app/level/task/reward/getall",
-        "/api/vipnewcenter/app/level/task/reward/getall",
-    ):
-        resp = acc.weapi_post(path, {}, quiet=True, label="官方批量领取")
-        print("weapi %s => %s" % (path, brief(resp, 300)), flush=True)
-        growth("after " + path)
-    resp = acc.call("POST", "/vip/growthpoint/getall", label="getall", soft=True, quiet=True)
-    print("api-enhanced getall => %s" % brief(resp, 200), flush=True)
-    growth("after getall")
-
-    # 尝试单任务领取（api-enhanced /vip/growthpoint/get）
-    if row is not None:
-        mid = (row.get("basicMissionDTO") or {}).get("missionId")
-        stage = (row.get("stageProgressDTOS") or [{}])[0]
-        rid = stage.get("rewardId")
-        print("ids missionId=%s rewardId=%s" % (mid, rid), flush=True)
-        for label, params in (
-            ("missionId", {"missionId": str(mid)}),
-            ("rewardId", {"rewardId": str(rid)}),
-        ):
-            resp = acc.call(
-                "GET", "/vip/growthpoint/get", query_cookie=True, soft=True, quiet=True,
-                label="单任务领取(%s)" % label, params=params,
-            )
-            print("get(%s) => %s" % (label, brief(resp, 200)), flush=True)
-        growth("after get")
-
-    task_line("T1")
+    print("yesterday_three_in_liked=%s" % [sid in liked for sid in YESTERDAY_LIKED], flush=True)
+    for sid in YESTERDAY_LIKED:
+        detail = acc.call(
+            "GET", "/song/detail", query_cookie=True, soft=True, quiet=True,
+            label="歌曲详情", params={"ids": str(sid)},
+        )
+        songs = detail.get("songs") if isinstance(detail, dict) else None
+        if songs:
+            song = songs[0]
+            fee = song.get("fee")
+            print("song %s name=%s fee=%s vip=%s" % (
+                sid, song.get("name"), fee,
+                fee in (1, 4) or bool((song.get("privilege") or {}).get("vip", False))), flush=True)
+        else:
+            print("song %s detail unavailable" % sid, flush=True)
     return 0
 
 
