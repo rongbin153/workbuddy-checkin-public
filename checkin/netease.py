@@ -349,6 +349,14 @@ class NeteaseAccount:
         if row is None:
             print("  [账号%d] 会员成长值任务：今日无「红心会员单曲」任务" % self.index, flush=True)
             return
+        # 已完成待领取（progressRate=1）时不再重复红心，直接交给 vip_reward 领奖。
+        try:
+            progress_rate = int(row.get("progressRate") or 0)
+        except (TypeError, ValueError):
+            progress_rate = 0
+        if progress_rate > 0:
+            print("  [账号%d] 红心VIP单曲：今日已完成，等待领取" % self.index, flush=True)
+            return
         playlist_id = self._task_playlist_id(row)
         try:
             liked = self._liked_song_ids()
@@ -374,7 +382,7 @@ class NeteaseAccount:
             if done:
                 self.notes.append("红心VIP单曲：已红心 %d 首（%s）" % (
                     len(done), "、".join(str(sid) for sid in done)))
-                time.sleep(2.0)
+                time.sleep(5.0)
             else:
                 self.notes.append("红心VIP单曲：红心失败（接口未返回成功）")
         except Exception as exc:  # noqa: BLE001 - 单个任务失败不影响其他签到
