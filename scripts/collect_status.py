@@ -110,8 +110,9 @@ def vip_task_report(vip_state: dict, run_url: str | None) -> tuple[list, list, l
         n = len(today.get("ids") or [])
         if today.get("claimed"):
             red_state = "ok"
-            red_detail = "%s：红心 %d 首 → 领取 +3 → 已取消临时红心%s" % (
-                today.get("date"), n,
+            cc = len(today.get("canceled") or [])
+            red_detail = "%s：红心 %d 首 → 领取 +3 → 已取消临时红心 %d 首%s" % (
+                today.get("date"), n, cc,
                 "（%s 复核是否扣回）" % watch.get("check_on") if watch else "")
         else:
             red_detail = "%s：已红心 %d 首，等待进度 3/3 与领取核验" % (today.get("date"), n)

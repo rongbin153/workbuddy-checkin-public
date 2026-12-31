@@ -710,9 +710,8 @@ class NeteaseAccount:
                 can_cancel = bool(state.get("cancel_enabled", True)) and VIP_LIKE_CANCEL
                 cancel_ids = [sid for sid in rec_ids if sid in liked and sid not in keep] if can_cancel else []
                 canceled = self._vip_like(cancel_ids, like=False, label="取消红心") if cancel_ids else []
-                for sid in canceled:
-                    rec_ids = [x for x in rec_ids if x != sid]
                 if canceled:
+                    rec["canceled"] = list(dict.fromkeys(list(rec.get("canceled") or []) + canceled))
                     state["watch"] = {
                         "date": today, "ids": canceled,
                         "check_on": _date_shift(today, 1), "growth_after": growth,
