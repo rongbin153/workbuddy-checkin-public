@@ -445,7 +445,7 @@ class NeteaseAccount:
     def _vip_state_load(self) -> dict:
         default = {
             "version": 2, "today": None, "watch": None, "excluded": [], "keep": [],
-            "cancel_enabled": VIP_LIKE_CANCEL, "history": [],
+            "used": {}, "cancel_enabled": VIP_LIKE_CANCEL, "history": [],
         }
         try:
             with open(VIP_STATE_FILE, encoding="utf-8") as handle:
@@ -524,10 +524,24 @@ class NeteaseAccount:
             time.sleep(1.0 if like else 0.8)
         return done
 
-    def _vip_pick(self, playlist_id: str, liked: set[int], excluded: set[int], count: int) -> list[int]:
-        """从任务歌单挑未红心、且不在历史排除名单里的新歌。"""
+    def _vip_pick(self, playlist_id: str, liked: set[int], excluded: set[int], count: int,
+                  used: dict | None = None, keep: set[int] | None = None) -> list[int]:
+        """从任务歌单挑歌：优先没红心过、且从未用过的新歌；不够时按「最早用过」复用旧歌。
+
+        实测该歌单（会员雷达 8402996200）只有 31 首，每天 3 首很快会用完；
+        复用旧歌是否能重新计入进度由次日运行验证（进度到不了 3/3 会在面板告警）。
+        """
         song_ids = self._playlist_song_ids(playlist_id)
-        return [sid for sid in song_ids if sid not in liked and sid not in excluded][:count]
+        picked = [sid for sid in song_ids if sid not in liked and sid not in excluded][:count]
+        if len(picked) < count:
+            used = used or {}
+            pool = [
+                sid for sid in song_ids
+                if sid not in liked and sid in excluded and sid not in (keep or set()) and sid not in picked
+            ]
+            pool.sort(key=lambda sid: (str(used.get(str(sid)) or used.get(sid) or ""), sid))
+            picked += pool[:count - len(picked)]
+        return picked
 
     def _vip_red_row(self) -> dict | None:
         """取今日「红心3首会员单曲」任务行。"""
@@ -599,6 +613,7 @@ class NeteaseAccount:
             liked = set()
         keep = {int(x) for x in state.get("keep") or []}
         excluded = {int(x) for x in state.get("excluded") or []}
+        used = state.get("used") if isinstance(state.get("used"), dict) else {}
         notes: list[str] = []
 
         # 1) 取消红心后的复核：次日核对成长值是否被扣回
@@ -656,7 +671,8 @@ class NeteaseAccount:
                     cand = [sid for sid in rec_ids if sid not in liked and sid not in excluded]
                     picked = cand[:need]
                     if len(picked) < need:
-                        extra = self._vip_pick(playlist_id, liked, excluded | keep, need - len(picked))
+                        extra = self._vip_pick(playlist_id, liked, excluded | keep, need - len(picked),
+                                               used=used, keep=keep)
                         picked += [sid for sid in extra if sid not in picked]
                     if not picked:
                         notes.append("红心VIP单曲：任务歌单没有可用的新歌（已避开历史用过的歌）")
@@ -665,6 +681,8 @@ class NeteaseAccount:
                         if added:
                             rec_ids = list(dict.fromkeys(rec_ids + added))
                             excluded |= set(added)
+                            for sid in added:
+                                used[str(sid)] = today
                             notes.append("红心VIP单曲：已红心 %d 首（%s）" % (
                                 len(added), "、".join(str(s) for s in added)))
                             rate, row = self._vip_wait_rate(VIP_LIKE_COUNT)
@@ -709,6 +727,7 @@ class NeteaseAccount:
         rec["ids"] = rec_ids
         state["today"] = rec
         state["excluded"] = sorted(excluded)
+        state["used"] = used
         state["last_check"] = {"date": today, "growth": growth, "today_score": today_score}
         history = state.get("history") if isinstance(state.get("history"), list) else []
         history.append({
