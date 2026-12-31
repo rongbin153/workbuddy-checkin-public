@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "generated_at": "2027-01-01 06:13:50",
-  "generated_at_iso": "2027-01-01T06:13:50.238046+08:00",
+  "generated_at": "2027-01-01 06:50:30",
+  "generated_at_iso": "2027-01-01T06:50:30.704183+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "summary": {
@@ -153,28 +153,28 @@
       "schedule_text": "每天 12:00（北京时间）",
       "next_run_at": "2027-01-01 12:00:00",
       "last_run": {
-        "id": 53046193170,
+        "id": 53050604520,
         "event": "workflow_dispatch",
         "event_text": "手动触发",
         "title": "CheckinHub 每日签到（网易云 / B站）",
         "status": "completed",
         "conclusion": "success",
-        "created_at": "2027-01-01 06:09:15",
-        "created_at_iso": "2027-01-01T06:09:15+08:00",
+        "created_at": "2027-01-01 06:45:51",
+        "created_at_iso": "2027-01-01T06:45:51+08:00",
         "duration_s": 58,
-        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53046193170"
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53050604520"
       },
-      "metric_run_id": 53046193170,
+      "metric_run_id": 53050604520,
       "metrics": [
         {
           "label": "黑胶成长值",
-          "value": "370",
+          "value": "373",
           "unit": "",
           "tone": "primary"
         },
         {
           "label": "今日成长值",
-          "value": "+12",
+          "value": "+15",
           "unit": "",
           "tone": "good"
         },
@@ -212,12 +212,12 @@
         {
           "label": "红心任务",
           "state": "ok",
-          "detail": "红心VIP单曲：今日已有 2 首红心被取消，补足 2 首（28283344、86477）"
+          "detail": "2027-01-01：红心 1 首 → 领取 +3 → 已取消临时红心（2027-01-02 复核是否扣回）"
         },
         {
           "label": "红心策略",
           "state": "ok",
-          "detail": "先红心→核验 +3 到账→再取消临时红心（历史用过的歌永不复用）"
+          "detail": "红心 3 首 → 服务端进度 3/3 → 一键领取并核验 +3 到账 → 取消临时红心（次日复核不扣回；历史用过的歌不复用）"
         },
         {
           "label": "黑胶乐签",
@@ -256,11 +256,19 @@
         "updated_at": "2026-12-31T19:01:45Z",
         "ttl_days": 30,
         "note": "网易云 MUSIC_U Cookie。失效后重新登录网页版复制整行 Cookie，写入 Secret 即可。",
-        "age_days": 0.1,
-        "remain_days": 29.9,
-        "percent_used": 0
+        "age_days": 0.2,
+        "remain_days": 29.8,
+        "percent_used": 1
       },
       "history": [
+        {
+          "id": 53050604520,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 06:45:51",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53050604520"
+        },
         {
           "id": 53046193170,
           "conclusion": "success",
@@ -320,18 +328,18 @@
       "schedule_text": "每天 12:00（北京时间）",
       "next_run_at": "2027-01-01 12:00:00",
       "last_run": {
-        "id": 53046193170,
+        "id": 53050604520,
         "event": "workflow_dispatch",
         "event_text": "手动触发",
         "title": "CheckinHub 每日签到（网易云 / B站）",
         "status": "completed",
         "conclusion": "success",
-        "created_at": "2027-01-01 06:09:15",
-        "created_at_iso": "2027-01-01T06:09:15+08:00",
+        "created_at": "2027-01-01 06:45:51",
+        "created_at_iso": "2027-01-01T06:45:51+08:00",
         "duration_s": 58,
-        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53046193170"
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53050604520"
       },
-      "metric_run_id": 53046193170,
+      "metric_run_id": 53050604520,
       "metrics": [
         {
           "label": "今日经验",
@@ -371,11 +379,19 @@
         "updated_at": "2026-12-31T19:01:47Z",
         "ttl_days": 30,
         "note": "B站 SESSDATA Cookie。失效后重新登录复制整行 Cookie，写入 Secret 即可。",
-        "age_days": 0.1,
-        "remain_days": 29.9,
-        "percent_used": 0
+        "age_days": 0.2,
+        "remain_days": 29.8,
+        "percent_used": 1
       },
       "history": [
+        {
+          "id": 53050604520,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 06:45:51",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53050604520"
+        },
         {
           "id": 53046193170,
           "conclusion": "success",
