@@ -96,7 +96,9 @@ jobs:
           DOUBAOWORK_FINGERPRINT: ${{ secrets.DOUBAOWORK_FINGERPRINT }}
           DOUBAOWORK_PROXY: ${{ secrets.DOUBAOWORK_PROXY }}
           DOUBAOWORK_NO_NOTIFY: "1"
-        run: python doubaowork/doubaowork_daily.py --browser
+        run: |
+          command -v xvfb-run >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb)
+          xvfb-run -a python doubaowork/doubaowork_daily.py --browser --browser-headful
 
       # 3) 浏览器点完之后再跑一次纯 HTTP，收任务中心可领奖励（失败不阻断）
       - name: Retry HTTP tasks after browser check-in
