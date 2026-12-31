@@ -7,7 +7,7 @@
 | 工作流文件 | 名称 | 平台 | 调度（UTC） | 北京时间 |
 | --- | --- | --- | --- | --- |
 | `.github/workflows/checkin.yml` | WorkBuddy 每日自动签到与成长中心 | WorkBuddy 积分 + 小小熊旅游 | `15 0,4,8,12,16 * * *` | 00:15 / 08:15 / 12:15 / 16:15 / 20:15 |
-| `.github/workflows/checkinhub.yml` | CheckinHub 每日签到（网易云 / B站） | 网易云音乐（乐签 + 云贝签到/任务，已关闭听歌打卡、免费听、小众听歌）、B站（大会员签到 + 经验任务，已关闭投币与粉丝牌点亮） | `0 4 * * *` | 12:00 |
+| `.github/workflows/checkinhub.yml` | CheckinHub 每日签到（网易云 / B站） | 网易云音乐（乐签 + 会员成长任务 + 云贝签到/任务，已关闭听歌打卡、免费听、小众听歌）、B站（大会员签到 + 经验任务，已关闭投币与粉丝牌点亮） | `0 4 * * *` | 12:00 |
 | `.github/workflows/doubaowork.yml` | 豆包每日签到（豆包工作 / 天天领额度） | 豆包每日签到（只需网页 Cookie，自动发现活动） | `10 16 * * *` | 00:10 |
 
 ## Secrets 清单
@@ -30,7 +30,7 @@
 - `BILIBILI_COIN_MAX=0`：关闭投币（不消耗硬币）
 - `BILIBILI_MEDAL_LIGHT=0`：关闭粉丝牌点亮
 
-其余可选项：`BILIBILI_SHARE=0` 关闭 B站视频分享；`NETEASE_YUNBEI_EXTRA=0` 关闭网易云云贝增强任务（预约/宝箱/连签抽奖等）。
+其余可选项：`BILIBILI_SHARE=0` 关闭 B站视频分享；`NETEASE_YUNBEI_EXTRA=0` 关闭网易云云贝增强任务（预约/宝箱/连签抽奖等）；`NETEASE_VIP_TASK=0` 关闭网易云会员成长值日常任务（自动红心 3 首会员单曲），`NETEASE_VIP_LIKE_KEEP=0` 让红心在领奖后自动取消（默认保留红心，避免进度回滚）。
 
 ## 维护
 

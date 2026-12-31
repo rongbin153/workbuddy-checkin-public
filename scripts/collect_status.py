@@ -38,7 +38,7 @@ PLATFORMS = [
         "id": "netease",
         "name": "网易云音乐",
         "emoji": "\U0001f3b5",
-        "subtitle": "黑胶乐签 · 云贝签到 · 云贝任务",
+        "subtitle": "黑胶乐签 · 成长任务 · 云贝签到 · 云贝任务",
         "workflow_file": "checkinhub.yml",
         "schedule_text": "每天 12:00（北京时间）",
         "schedule_points": [(12, 0)],
