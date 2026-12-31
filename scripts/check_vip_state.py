@@ -38,3 +38,7 @@ red = next((r for r in rows if (r.get("basicMissionDTO") or {}).get("actionType"
 if red is not None and (red.get("basicMissionDTO") or {}).get("schemaContent"):
     schema = json.loads((red.get("basicMissionDTO") or {}).get("schemaContent") or "{}")
     print("=== red taskTitle=%s" % schema.get("taskTitle"))
+
+pl = acc.call("GET", "/playlist/detail", query_cookie=True, soft=True, quiet=True, label="任务歌单", params={"id": "8402996200"})
+plj = (pl or {}).get("playlist") or {}
+print("=== playlist trackCount=%s name=%s" % (plj.get("trackCount"), plj.get("name")))
