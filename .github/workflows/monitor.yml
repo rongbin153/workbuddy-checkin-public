@@ -1,0 +1,61 @@
+name: 签到状态监控（数据面板）
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+concurrency:
+  group: checkin-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Collect status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/collect_status.py --repo "${{ github.repository }}" --out status/status.json
+
+      - name: Commit status snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status/status.json
+          if git diff --cached --quiet; then
+            echo "status unchanged"
+          else
+            git commit -m "chore: 更新签到状态快照 [skip ci]"
+            git push
+          fi
+
+      - name: Summary
+        run: |
+          python - <<'PY'
+          import json
+          d = json.load(open('status/status.json', encoding='utf-8'))
+          s = d['summary']
+          print('更新于', d['generated_at'])
+          print('平台 %d：正常 %d / 关注 %d / 失败 %d / 已搁置 %d' % (s['total'], s['ok'], s['warn'], s['down'], s['paused']))
+          for p in d['platforms']:
+              last = p.get('last_run') or {}
+              print('- %s: %s（最近运行 %s %s）' % (p['name'], p['status_text'], last.get('created_at', '—'), last.get('conclusion', '—')))
+          for a in d['alerts']:
+              print('  [%s] %s' % (a['level'], a['title']))
+          PY
