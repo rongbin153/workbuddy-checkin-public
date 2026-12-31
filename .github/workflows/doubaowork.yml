@@ -1,0 +1,83 @@
+name: 豆包每日签到（豆包工作 / 天天领额度）
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "query = 只读核验；claim = 领取奖励"
+        required: true
+        default: claim
+        type: choice
+        options:
+          - query
+          - claim
+  schedule:
+    # UTC 16:10 = 北京时间 00:10，每日一次
+    - cron: "10 16 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: doubaowork-daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Restore Doubao Work check-in ledger
+        uses: actions/cache/restore@v4
+        with:
+          path: doubaowork/doubaowork_state.json
+          key: doubaowork-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            doubaowork-state-
+
+      - name: Install dependencies
+        run: python -m pip install requests
+
+      - name: Query only (read-only check)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'query' }}
+        env:
+          DOUBAOWORK_COOKIES: ${{ secrets.DOUBAOWORK_COOKIES }}
+          DOUBAOWORK_COOKIE: ${{ secrets.DOUBAOWORK_COOKIE }}
+          DOUBAOWORK_DEVICE_ID: ${{ secrets.DOUBAOWORK_DEVICE_ID }}
+          DOUBAOWORK_WEB_ID: ${{ secrets.DOUBAOWORK_WEB_ID }}
+          DOUBAOWORK_FINGERPRINT: ${{ secrets.DOUBAOWORK_FINGERPRINT }}
+          DOUBAOWORK_PROXY: ${{ secrets.DOUBAOWORK_PROXY }}
+          DOUBAOWORK_CAMPAIGN_GROUP: ${{ vars.DOUBAOWORK_CAMPAIGN_GROUP || 'pc_incentive_task_mvp_v3' }}
+          DOUBAOWORK_NO_NOTIFY: "1"
+        run: python doubaowork/doubaowork_daily.py --query
+
+      - name: Claim daily reward
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'claim' }}
+        env:
+          DOUBAOWORK_COOKIES: ${{ secrets.DOUBAOWORK_COOKIES }}
+          DOUBAOWORK_COOKIE: ${{ secrets.DOUBAOWORK_COOKIE }}
+          DOUBAOWORK_DEVICE_ID: ${{ secrets.DOUBAOWORK_DEVICE_ID }}
+          DOUBAOWORK_WEB_ID: ${{ secrets.DOUBAOWORK_WEB_ID }}
+          DOUBAOWORK_FINGERPRINT: ${{ secrets.DOUBAOWORK_FINGERPRINT }}
+          DOUBAOWORK_PROXY: ${{ secrets.DOUBAOWORK_PROXY }}
+          DOUBAOWORK_CAMPAIGN_GROUP: ${{ vars.DOUBAOWORK_CAMPAIGN_GROUP || 'pc_incentive_task_mvp_v3' }}
+          DOUBAOWORK_NO_NOTIFY: "1"
+        run: python doubaowork/doubaowork_daily.py
+
+      - name: Save Doubao Work check-in ledger
+        if: always() && (github.event_name != 'workflow_dispatch' || inputs.mode == 'claim') && hashFiles('doubaowork/doubaowork_state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: doubaowork/doubaowork_state.json
+          key: doubaowork-state-${{ github.run_id }}-${{ github.run_attempt }}
