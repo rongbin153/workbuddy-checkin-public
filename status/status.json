@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "generated_at": "2027-01-01 08:43:09",
-  "generated_at_iso": "2027-01-01T08:43:09.473695+08:00",
+  "generated_at": "2027-01-01 10:45:47",
+  "generated_at_iso": "2027-01-01T10:45:47.082261+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "summary": {
@@ -39,28 +39,28 @@
       "schedule_text": "每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15（北京时间）",
       "next_run_at": "2027-01-01 12:15:00",
       "last_run": {
-        "id": 53011371198,
-        "event": "workflow_dispatch",
-        "event_text": "手动触发",
+        "id": 53068752840,
+        "event": "schedule",
+        "event_text": "定时触发",
         "title": "WorkBuddy 每日自动签到与成长中心",
         "status": "completed",
         "conclusion": "success",
-        "created_at": "2027-01-01 01:48:31",
-        "created_at_iso": "2027-01-01T01:48:31+08:00",
-        "duration_s": 35,
-        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53011371198"
+        "created_at": "2027-01-01 09:23:52",
+        "created_at_iso": "2027-01-01T09:23:52+08:00",
+        "duration_s": 29,
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53068752840"
       },
-      "metric_run_id": 53011371198,
+      "metric_run_id": 53068752840,
       "metrics": [
         {
           "label": "可用积分余额",
-          "value": "4125",
+          "value": "3895",
           "unit": "积分",
           "tone": "primary"
         },
         {
           "label": "本次获得",
-          "value": "+300",
+          "value": "+10",
           "unit": "积分",
           "tone": "good"
         },
@@ -86,7 +86,7 @@
         {
           "label": "成长中心",
           "state": "ok",
-          "detail": "今日已签过（今日 +100，连续 1 天，累计 100 积分）；领取任务「关注「腾讯 WorkBuddy」公众号与视频号」失败：需先领养 Buddy 后才能完成；领取任务「体验 WorkBuddy 「发现应用」」失败：需先领养 Buddy 后才能完成；领任务奖「领取一只 Buddy」+credit300+energy8；派 Buddy 去"
+          "detail": "今日已签过（今日 +100，连续 1 天，累计 100 积分）；领旅行礼物 +10 积分；今日旅行名额已用完；领取任务「关注「腾讯 WorkBuddy」公众号与视频号」（进度开始计）；领取任务「体验 WorkBuddy 「发现应用」」（进度开始计）（能量 8，连签 1 天，余额 3895.63 积分，本次 +共 10 积分）"
         },
         {
           "label": "待完成活动",
@@ -113,11 +113,19 @@
         "updated_at": "2026-12-31T17:45:47Z",
         "ttl_days": 60,
         "note": "WorkBuddy 长效令牌（约 60 天有效）。重新登录后在本机重跑 scripts/sync_token_to_github.py 即可续期。",
-        "age_days": 0.3,
-        "remain_days": 59.7,
-        "percent_used": 0
+        "age_days": 0.4,
+        "remain_days": 59.6,
+        "percent_used": 1
       },
       "history": [
+        {
+          "id": 53068752840,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 09:23:52",
+          "event": "schedule",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53068752840"
+        },
         {
           "id": 53011371198,
           "conclusion": "success",
@@ -256,8 +264,8 @@
         "updated_at": "2026-12-31T19:01:45Z",
         "ttl_days": 30,
         "note": "网易云 MUSIC_U Cookie。失效后重新登录网页版复制整行 Cookie，写入 Secret 即可。",
-        "age_days": 0.2,
-        "remain_days": 29.8,
+        "age_days": 0.3,
+        "remain_days": 29.7,
         "percent_used": 1
       },
       "history": [
@@ -379,8 +387,8 @@
         "updated_at": "2026-12-31T19:01:47Z",
         "ttl_days": 30,
         "note": "B站 SESSDATA Cookie。失效后重新登录复制整行 Cookie，写入 Secret 即可。",
-        "age_days": 0.2,
-        "remain_days": 29.8,
+        "age_days": 0.3,
+        "remain_days": 29.7,
         "percent_used": 1
       },
       "history": [
@@ -496,8 +504,8 @@
         "updated_at": "2026-12-31T19:16:12Z",
         "ttl_days": 30,
         "note": "豆包网页 Cookie。当前方案被官方活动页拦截，等后续改用电脑客户端/新入口后再处理。",
-        "age_days": 0.2,
-        "remain_days": 29.8,
+        "age_days": 0.3,
+        "remain_days": 29.7,
         "percent_used": 1
       },
       "history": [
