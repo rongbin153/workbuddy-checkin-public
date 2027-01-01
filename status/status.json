@@ -1,16 +1,16 @@
 {
   "schema": 2,
-  "generated_at": "2027-01-02 00:54:42",
-  "generated_at_iso": "2027-01-02T00:54:42.667002+08:00",
+  "generated_at": "2027-01-02 00:58:24",
+  "generated_at_iso": "2027-01-02T00:58:24.736770+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "today": "2027-01-02",
   "yesterday": "2027-01-01",
   "summary": {
     "total": 5,
-    "today_ok": 0,
+    "today_ok": 1,
     "today_issue": 0,
-    "today_pending": 5,
+    "today_pending": 4,
     "yesterday_ok": 4,
     "yesterday_issue": 1,
     "alerts_danger": 0,
@@ -23,20 +23,56 @@
       "name": "WorkBuddy",
       "emoji": "⚡",
       "subtitle": "积分签到 + 小小熊成长中心",
-      "today_state": "pending",
-      "today_text": "待运行",
+      "today_state": "ok",
+      "today_text": "今日成功",
       "today": {
         "date": "2027-01-02",
-        "ok": null,
-        "state": "pending",
-        "summary": "今日待运行（计划 00:15 起）",
-        "rewards": [],
-        "balances": [],
-        "checks": [],
+        "ok": true,
+        "state": "ok",
+        "summary": "今日 +100 积分 · 连续 63 天",
+        "rewards": [
+          {
+            "label": "今日积分",
+            "value": "+100",
+            "unit": "",
+            "tone": "good"
+          }
+        ],
+        "balances": [
+          {
+            "label": "积分余额",
+            "value": "2934.84",
+            "unit": "",
+            "tone": "primary"
+          },
+          {
+            "label": "连续签到",
+            "value": "63",
+            "unit": "天",
+            "tone": "normal"
+          }
+        ],
+        "checks": [
+          {
+            "label": "每日签到",
+            "state": "ok",
+            "detail": "CLAIMED"
+          },
+          {
+            "label": "成长中心",
+            "state": "ok",
+            "detail": "成功领取 100 积分（连续 63 天，累计 6300 积分）"
+          },
+          {
+            "label": "待手动活动",
+            "state": "info",
+            "detail": "6 项需真人操作（体验「媒体工作助理」专家、体验「采访素材整理」技能 等，不影响自动签到）"
+          }
+        ],
         "failures": [],
-        "run_time": "",
-        "duration_s": null,
-        "run_url": null
+        "run_time": "00:56",
+        "duration_s": 19,
+        "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53169430916"
       },
       "yesterday": {
         "date": "2027-01-01",
@@ -60,8 +96,8 @@
         }
       },
       "compare": {
-        "state": "pending",
-        "text": "今日待运行 · 昨日成功"
+        "state": "same_ok",
+        "text": "与昨日一致：成功"
       },
       "schedule_text": "每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15",
       "next_run_at": "2027-01-02 08:15:00",
@@ -85,16 +121,16 @@
         {
           "date": "2027-01-02",
           "short": "01-02",
-          "state": "pending",
-          "label": "待运行",
+          "state": "ok",
+          "label": "成功",
           "is_today": true,
           "future": false
         }
       ],
       "alerts": [],
       "wf_url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkin.yml",
-      "log_url": null,
-      "footer": "今日暂无运行记录"
+      "log_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53169430916",
+      "footer": "最近运行 00:56 · 耗时 19 秒"
     },
     {
       "id": "netease",
