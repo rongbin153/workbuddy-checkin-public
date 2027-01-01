@@ -148,6 +148,7 @@
   .grp.relight{background:var(--relight-bg);border-color:var(--relight-bd)}
   .grp.broken,.grp.fail{background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.28)}
   .gitems{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;padding:0 10px 10px}
+  .gempty{font-size:12px;color:var(--faint);padding:4px 2px 6px}
   .gitem{min-width:0;padding:6px 9px;border-radius:9px;background:rgba(15,23,42,.6);border:1px solid var(--line2)}
   .gitem .g-t1{display:flex;align-items:baseline;gap:6px;min-width:0}
   .gitem .g-n{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:12.5px}
@@ -298,7 +299,6 @@
     if (res === "sent" || res === "sent_risk") return "sent";
     if (["send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send"].indexOf(res) >= 0) return "fail";
     if (sp === "broken" || res === "broken" || blob.indexOf("重燃") >= 0) {
-      if (relightOf(f)) return "relight";
       var prev = null, pf = (prevRec && prevRec.friends) || [];
       for (var i = 0; i < pf.length; i++) { if (pf[i] && pf[i].name === f.name) { prev = pf[i]; break; } }
       if (prev && (prev.spark === "lit" || prev.spark === "dim")) return "broken";
@@ -317,6 +317,20 @@
     if (n("broken")) parts.push("当天断火 " + n("broken"));
     if (n("fail")) parts.push("发送失败 " + n("fail"));
     return parts.join(" · ");
+  }
+  var DY_FAIL_RES = ["send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send"];
+  function recHealth(rec){
+    if (!rec) return "fail";
+    if (rec.status && rec.status !== "ok") return "fail";
+    var arr = rec.friends || [];
+    for (var i = 0; i < arr.length; i++){
+      var f = arr[i] || {};
+      var res = f.result || "", sp = f.spark || "";
+      if (DY_FAIL_RES.indexOf(res) >= 0) return "fail";
+      if (f.me_today === false && ["sent", "sent_risk", "relight_sent"].indexOf(res) < 0) return "fail";
+      if ((sp === "lit" || sp === "dim") && ["done", "waiting_peer", "sent", "sent_risk"].indexOf(res) < 0) return "fail";
+    }
+    return "ok";
   }
   function bucketFriends(rec){
     var buckets = {};
@@ -439,8 +453,9 @@
     var isLatest = rec.date === latestDay();
     title.textContent = (rec.date === todayStr ? "今日火花列表 · " : (isLatest ? "昨日统计 · " : "火花列表 · ")) + rec.date + (rec.dry_run ? "（演练）" : "");
     sub.textContent = "运行时间 " + (rec.date || "") + " " + (rec.at || "") + " · " + (dySummaryOf(bucketFriends(rec)) || rec.summary || "");
-    badge.innerHTML = '<span class="res ' + (rec.state === "ok" ? "good" : (rec.state === "warn" ? "warn" : (rec.state === "fail" ? "bad" : "warn"))) + '">' +
-      esc(rec.state === "ok" ? "成功" : (rec.state === "warn" ? "部分需关注" : (rec.state === "fail" ? "失败" : "记录"))) + '</span>';
+    var hState = recHealth(rec);
+    badge.innerHTML = '<span class="res ' + (hState === "ok" ? "good" : "bad") + '">' +
+      esc(hState === "ok" ? "成功" : "失败") + '</span>';
 
     var friends = rec.friends || [];
     if (!friends.length){
@@ -453,7 +468,7 @@
     GROUP_DEF.forEach(function(def){
       var key = def[0], label = def[1];
       var arr = buckets[key] || [];
-      if (!arr.length) return;
+      if (!arr.length && key !== "broken") return;
       arr = arr.slice().sort(function(a, b){
         if (key === "relight") {
           var pa = parseInt(relightOf(a).split("/")[0] || "0", 10) || 0;
@@ -464,9 +479,10 @@
         if (dd) return dd;
         return String(a.name || "").localeCompare(String(b.name || ""), "zh-CN");
       });
-      var open = (key === "relight" || key === "broken" || key === "fail") ? " open" : "";
+      var open = (arr.length && (key === "relight" || key === "broken" || key === "fail")) ? " open" : "";
       html += '<details class="grp ' + key + '"' + open + '><summary><span class="arw">▶</span><span class="dot"></span>' +
         '<span class="g-name">' + esc(label) + '</span><span class="g-count">' + arr.length + ' 人</span></summary><div class="gitems">';
+      if (!arr.length) html += '<div class="gempty">今日没有刚断的火花</div>';
       arr.forEach(function(f){
         var fl = dyFlags(f);
         var note = dyNote(f, key);
@@ -499,8 +515,9 @@
       var r = (state.data.days || {})[d] || {};
       var c = r.counts || {};
       var buckets = bucketFriends(r);
-      var stCls = r.state === "ok" ? "good" : (r.state === "warn" ? "warn" : (r.state === "fail" ? "bad" : "warn"));
-      var stTxt = r.state === "ok" ? "成功" : (r.state === "warn" ? "需关注" : (r.state === "fail" ? "失败" : "记录"));
+      var rH = recHealth(r);
+      var stCls = rH === "ok" ? "good" : "bad";
+      var stTxt = rH === "ok" ? "成功" : "失败";
       return '<div class="hrow' + (d === cur ? " active" : "") + '" data-date="' + esc(d) + '">' +
         '<div class="h-date">' + esc(d) + '</div>' +
         '<div><span class="res ' + stCls + '" style="padding:1px 8px">' + stTxt + '</span></div>' +

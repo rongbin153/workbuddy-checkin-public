@@ -14,6 +14,21 @@ import time
 from pathlib import Path
 
 KEEP_DAYS = 30
+FAIL_RESULTS = ("send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send")
+
+
+def _health_state(friends: list) -> str:
+    """新口径：只有「我该发却没发出去 / 我今日未发」才算失败；对方没发导致断火但我发了 → 成功。"""
+    for f in friends:
+        res = str(f.get("result") or "")
+        spark = str(f.get("spark") or "")
+        if res in FAIL_RESULTS:
+            return "fail"
+        if f.get("me_today") is False and res not in ("sent", "sent_risk", "relight_sent"):
+            return "fail"
+        if spark in ("lit", "dim") and res not in ("done", "waiting_peer", "sent", "sent_risk"):
+            return "fail"
+    return "ok"
 
 
 def build_record(date: str, res: dict) -> dict:
@@ -47,14 +62,10 @@ def build_record(date: str, res: dict) -> dict:
             rec["relight_progress"] = "%d/%d" % (rd, rn)
         friends.append(rec)
         result = it.get("result")
-        if result == "broken":
-            issues.append("%s：%s" % (it.get("name"), it.get("detail") or "火花已断"))
-        elif result == "send_failed":
+        if result == "send_failed":
             issues.append("%s：自动发送失败（%s）" % (it.get("name"), it.get("detail") or ""))
         elif result == "open_failed":
             issues.append("%s：打开会话失败（%s）" % (it.get("name"), it.get("detail") or ""))
-        elif result == "sent_risk":
-            issues.append("%s：已补发，但对方今日仍未发（23:59 前对方不回则断火）" % it.get("name"))
         elif result == "skipped_window":
             issues.append("%s：未发送（不在发送时间窗）" % it.get("name"))
         elif result == "skipped_max":
@@ -69,16 +80,15 @@ def build_record(date: str, res: dict) -> dict:
         summary = "运行失败：%s" % (error or status)
         issues = [error or "未知错误"]
     else:
-        ok = state in ("ok", "warn")
+        state = _health_state(friends)
+        ok = state == "ok"
         summary = str(res.get("summary") or "")
-        if state not in ("ok", "warn"):
-            state = "warn"
 
     return {
         "date": date,
         "at": str(res.get("at") or time.strftime("%H:%M")),
         "ok": ok,
-        "state": state or "warn",
+        "state": state or "ok",
         "status": status,
         "summary": summary,
         "counts": res.get("counts") or {},

@@ -177,6 +177,7 @@
   .dyitem .t2{display:flex;gap:6px;margin-top:1px;font-size:10.5px;white-space:nowrap}
   .dyitem .t2 .y{color:var(--ok)} .dyitem .t2 .no{color:var(--down)} .dyitem .t2 .u{color:var(--faint)}
   .dyitem .t2 .note{color:var(--muted);font-size:10px;overflow:hidden;text-overflow:ellipsis}
+  .dyempty{grid-column:1/-1;font-size:11px;color:var(--faint);padding:2px 3px 1px}
   .dyprev{font-size:11px;color:var(--muted);padding:2px 2px 0}
   .dyprev b{color:var(--text);font-weight:600}
 
@@ -339,14 +340,26 @@
     return parts.join(" · ");
   }
   function renderDouyinGroups(groups){
+    groups = (groups || []).slice();
+    // 「已断（当天断火）」常驻：后端没给这个分组时前端补一个 0 人空组（排在重燃中之后、失败之前）
+    if (!groups.some(function(g){ return g.key === "broken"; })) {
+      var pos = groups.length;
+      for (var gi = 0; gi < groups.length; gi++) {
+        if (groups[gi].key === "fail" || groups[gi].key === "other") { pos = gi; break; }
+      }
+      groups.splice(pos, 0, {key: "broken", label: "已断（当天断火）", count: 0, items: []});
+    }
     var html = '<div class="dygroups">';
     groups.forEach(function(g){
-      var open = (g.key === "broken" || g.key === "fail" || g.key === "relight") ? " open" : "";
+      var open = (((g.key === "broken" && (g.count || 0) > 0) || g.key === "fail" || g.key === "relight")) ? " open" : "";
       html += '<details class="dygrp ' + esc(g.key) + '"' + open + '><summary>' +
         '<span class="arw">▶</span><span class="dot"></span>' +
         '<span class="g-name">' + esc(g.label) + '</span>' +
         '<span class="g-count">' + esc(g.count) + ' 人</span></summary>' +
         '<div class="dylist">';
+      if (!(g.items || []).length) {
+        html += '<div class="dyempty">今日没有刚断的火花</div>';
+      }
       (g.items || []).forEach(function(it){
         var isRel = g.key === "relight";
         var relTxt = isRel ? (it.relight ? ("重燃中 " + it.relight) : "重燃中") : "";

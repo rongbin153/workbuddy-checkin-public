@@ -669,11 +669,42 @@ DY_RESULT_TEXT = {
 }
 
 
+DY_FAIL_RESULTS = ("send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send")
+
+
+def _douyin_health(rec: dict) -> tuple:
+    """抖音火花的成功/失败口径（只有成功 ok / 失败 fail，没有「部分失败」）：
+    - 失败：运行/登录失败；或存在「该我发却发送失败 / 未发送」；或记录显示今天我未发。
+    - 成功：正常续火的都续上了；重燃中我自己已发；对方没发导致断火但我已发；
+      我已发等对方回 / 已补发对方未回（对方不回才会断，不算我的失败）。
+    返回 (state, 失败明细列表)。
+    """
+    if not isinstance(rec, dict):
+        return "fail", []
+    if str(rec.get("status") or "ok") not in ("ok", ""):
+        return "fail", [str(rec.get("error") or rec.get("summary") or "运行失败")]
+    reasons = []
+    fr = rec.get("friends") if isinstance(rec.get("friends"), list) else []
+    for f in fr:
+        if not isinstance(f, dict):
+            continue
+        name = str(f.get("name") or "")
+        res = str(f.get("result") or "")
+        spark = str(f.get("spark") or "")
+        if res in DY_FAIL_RESULTS:
+            reasons.append("%s：%s" % (name, DY_RESULT_TEXT.get(res, res)))
+            continue
+        if f.get("me_today") is False and res not in ("sent", "sent_risk", "relight_sent"):
+            reasons.append("%s：我今日未发（%s）" % (name, DY_RESULT_TEXT.get(res, res or "未发送")))
+            continue
+        if spark in ("lit", "dim") and res not in ("done", "waiting_peer", "sent", "sent_risk"):
+            reasons.append("%s：今日火花未续上（%s）" % (name, DY_RESULT_TEXT.get(res, res or "未处理")))
+    return ("fail" if reasons else "ok"), reasons
+
+
 def douyin_state(rec: dict) -> str:
-    st = rec.get("state")
-    if st in ("ok", "warn", "fail"):
-        return st
-    return "ok" if rec.get("ok") else "fail"
+    st, _ = _douyin_health(rec)
+    return st
 
 
 DY_GROUPS = [
@@ -722,9 +753,8 @@ def _douyin_group_key(f: dict, prev_map: dict | None = None) -> str:
     if res in ("send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send"):
         return "fail"
     if spark == "broken" or res == "broken" or "重燃" in blob:
-        if _douyin_relight(f):
-            return "relight"
         prev = (prev_map or {}).get(str(f.get("name") or ""))
+        # 刚断（昨天还亮/灰，今天断）→ 已断（当天断火）；昨天已断或查不到 → 重燃中
         if isinstance(prev, dict) and str(prev.get("spark") or "") in ("lit", "dim"):
             return "broken"
         return "relight"
@@ -805,6 +835,11 @@ def build_douyin_groups(friends: list, prev_friends: list | None = None) -> list
         else:
             items.sort(key=lambda x: (-(x["days"] or 0), x["name"]))
         out.append({"key": key, "label": label, "count": len(items), "items": items})
+    # 「已断（当天断火）」常驻显示：当天没有刚断火花的也给出 0 人空组（排在重燃中之后、失败之前）
+    if not any(g["key"] == "broken" for g in out):
+        broken_label = dict(DY_GROUPS).get("broken", "已断（当天断火）")
+        pos = next((i for i, g in enumerate(out) if g["key"] in ("fail", "other")), len(out))
+        out.insert(pos, {"key": "broken", "label": broken_label, "count": 0, "items": []})
     return out
 
 
@@ -881,24 +916,16 @@ def build_douyin(today: str, dy_days: dict) -> dict:
             "state": "ok" if state == "ok" else "warn",
             "detail": str(rec.get("summary") or ("登录失效" if state == "fail" else "")),
         })
+    state, reasons = _douyin_health(rec)
     failures = []
     for g in groups:
-        names = "、".join(it["name"] for it in g["items"])
-        if g["key"] == "broken":
-            failures.append("当天断火 %d 人：%s（昨天未完成互动，今天 0 点已断，进入重燃）" % (g["count"], names))
-        elif g["key"] == "relight":
+        if g["key"] == "fail" and g["count"]:
             detail = "、".join(
-                (it["name"] + (" " + it["relight"] if it.get("relight") else "")) for it in g["items"]
+                (it["name"] + ("（" + it["note"] + "）" if it.get("note") else "")) for it in g["items"]
             )
-            failures.append("重燃中 %d 人：%s（连续互发恢复火花）" % (g["count"], detail))
-        elif g["key"] == "fail":
-            failures.append("异常 %d 人：%s" % (g["count"], names))
-        elif g["key"] == "sent":
-            risky = [it["name"] for it in g["items"] if it["note"] == "对方未发"]
-            if risky:
-                failures.append("已补发但对方还没发 %d 人：%s（23:59 前对方不回仍会断）" % (len(risky), "、".join(risky)))
-        elif g["key"] == "wait":
-            failures.append("我已发、等对方 %d 人：%s（不重复发）" % (g["count"], names))
+            failures.append("发送失败 / 未发送 %d 人：%s" % (g["count"], detail))
+    if not failures:
+        failures = reasons
     if not failures and state == "fail":
         failures = [str(rec.get("summary") or rec.get("error") or "今日自动续火失败")]
     return {

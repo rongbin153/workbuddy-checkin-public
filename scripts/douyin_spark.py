@@ -1088,18 +1088,31 @@ def summarize(items: list[dict], status: str, error: str = "") -> dict:
     waiting = [i for i in tracked if i["result"] == "waiting_peer"]
     sent = [i for i in tracked if i["result"] in ("sent", "sent_risk", "relight_sent")]
     broken = [i for i in tracked if i["result"] == "broken"]
-    failed = [i for i in tracked if i["result"] == "send_failed"]
-    skipped = [i for i in tracked if i["result"] == "skipped_window"]
+    failed = [i for i in tracked if i["result"] in ("send_failed", "open_failed")]
+    skipped = [i for i in tracked if i["result"] in ("skipped_window", "skipped_max")]
+    # 只有「我该发 / 我已发却没发出去」才算失败；对方没发导致断火、但我发了 → 成功
+    unsent = [
+        i for i in tracked
+        if i.get("me_today") is False
+        and i["result"] not in ("sent", "sent_risk", "relight_sent")
+        and i.get("action") not in ("sent",)
+    ]
     if status != "ok":
         state = "fail"
-    elif failed or broken or any(i["result"] == "sent_risk" for i in tracked):
-        state = "warn"
+    elif failed or skipped or unsent:
+        state = "fail"
     else:
         state = "ok"
     kept = len(done) + len(waiting) + len(sent)
-    summary = "已续 %d · 我新发 %d · 等对方 %d · 已断 %d" % (len(done) + len(waiting) + len(sent), len(sent), len(waiting), len(broken))
-    if failed:
-        summary += " · 发送失败 %d" % len(failed)
+    relight_n = sum(1 for i in tracked if i["result"] == "broken" and i.get("relight_need"))
+    broken_day = len(broken) - relight_n
+    summary = "已续 %d · 重燃中 %d · 当天断火 %d" % (kept, relight_n, broken_day)
+    if sent:
+        summary += " · 我新发 %d" % len(sent)
+    if waiting:
+        summary += " · 等对方 %d" % len(waiting)
+    if failed or skipped:
+        summary += " · 发送失败 %d" % (len(failed) + len(skipped))
     if not tracked and state == "ok":
         summary = "今日没有需要续的火花（已扫描 %d 个会话）" % sum(1 for i in items if i.get("scanned", True))
     return {
@@ -1342,7 +1355,7 @@ def run_browser_job(cfg: dict, args, log=print) -> dict:
             sumy["summary"] = "[演练] " + sumy["summary"]
         result.update(sumy)
         result["status"] = "ok"
-        result["ok"] = sumy["state"] in ("ok", "warn")
+        result["ok"] = sumy["state"] == "ok"
         result["friends"] = all_items
         result["sent"] = sent_today
         result["scanned"] = scan_count
@@ -1477,11 +1490,17 @@ def selftest() -> int:
         {"spark": "broken", "result": "broken"},
     ]
     s = summarize(items, "ok")
-    chk(s["state"] == "warn" and s["counts"]["kept"] == 3 and s["counts"]["broken"] == 1 and s["counts"]["sent"] == 1, "含断火 → warn，计数正确")
+    chk(s["state"] == "ok" and s["counts"]["kept"] == 3 and s["counts"]["broken"] == 1 and s["counts"]["sent"] == 1, "含断火但对方没发 → 仍算成功(ok)，计数正确")
     s2 = summarize([{"spark": "dim", "result": "send_failed"}], "ok")
-    chk(s2["state"] == "warn" and s2["counts"]["failed"] == 1, "发送失败计数")
+    chk(s2["state"] == "fail" and s2["counts"]["failed"] == 1, "发送失败 → fail，计数正确")
     s3 = summarize([{"spark": "lit", "result": "done"}], "ok")
     chk(s3["state"] == "ok", "全部正常 → ok")
+    s4 = summarize([{"spark": "broken", "result": "broken", "me_today": True}], "ok")
+    chk(s4["state"] == "ok", "已断火但今天我发了 → 成功")
+    s5 = summarize([{"spark": "broken", "result": "broken", "me_today": False}], "ok")
+    chk(s5["state"] == "fail", "已断火且今天我没发 → 失败")
+    s6 = summarize([{"spark": "dim", "result": "sent_risk", "me_today": False, "action": "sent"}], "ok")
+    chk(s6["state"] == "ok", "自动补发成功 → 成功")
 
     print("")
     print("自检结果：%s（%d 项失败）" % ("全部通过 ✅" if not fails else "存在失败 ❌", len(fails)))
