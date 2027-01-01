@@ -1,3 +1,0 @@
-# WorkBuddy 签到脚本仅用 Python 标准库；以下为 CheckinHub（网易云 / B站）依赖
-requests>=2.25.0
-cryptography>=41.0.0

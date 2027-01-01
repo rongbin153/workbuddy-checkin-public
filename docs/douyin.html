@@ -83,6 +83,14 @@
   .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
   .panel-title{font-size:14px;font-weight:700}
   .panel-sub{color:var(--muted);font-size:12px}
+  .daytabs{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+  .dchip{
+    cursor:pointer;border:1px solid var(--line);background:rgba(148,163,184,.08);color:var(--muted);
+    padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;font-family:inherit;transition:.15s;
+  }
+  .dchip:hover{border-color:rgba(129,140,248,.55);color:var(--text)}
+  .dchip.active{background:rgba(129,140,248,.22);border-color:rgba(129,140,248,.6);color:#e0e7ff}
+  .dchip.nodata{opacity:.62}
   .table-wrap{overflow-x:auto}
   table{width:100%;border-collapse:collapse;min-width:820px}
   th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line2);vertical-align:top;font-size:12.5px}
@@ -115,13 +123,14 @@
 
   .hist{display:flex;flex-direction:column;gap:6px}
   .hrow{
-    display:grid;grid-template-columns:96px 70px 1fr auto;gap:10px;align-items:center;
+    display:grid;grid-template-columns:128px 70px 1fr auto;gap:10px;align-items:center;
     padding:8px 10px;border:1px solid var(--line2);border-radius:10px;cursor:pointer;background:rgba(148,163,184,.04);
     transition:.15s;
   }
   .hrow:hover{background:rgba(148,163,184,.10)}
   .hrow.active{border-color:rgba(129,140,248,.55);background:rgba(129,140,248,.12)}
-  .hrow .h-date{font-weight:600;font-variant-numeric:tabular-nums}
+  .hrow .h-date{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .hrow .h-rel{margin-left:5px;font-size:10.5px;font-weight:700;color:#a5b4fc}
   .hrow .h-nums{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px}
   .hrow .h-nums b{color:var(--text);font-weight:600}
   .hrow .h-sum{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -192,6 +201,7 @@
       <div>
         <div class="panel-title" id="dayTitle">今日火花列表</div>
         <div class="panel-sub" id="daySub">—</div>
+        <div class="daytabs" id="dayChips"></div>
       </div>
       <div class="panel-sub" id="dayBadge"></div>
     </div>
@@ -204,7 +214,7 @@
     <div class="panel-head">
       <div>
         <div class="panel-title">最近记录（点击可切换上方明细）</div>
-        <div class="panel-sub">每天 23:30 补发后记录，保留 30 天 · 次日 0 点自动统计昨日结果</div>
+        <div class="panel-sub">每天 23:30 补发后记录 · <b>只保留最近 3 天（今天 / 昨天 / 前天）</b>，前第三天及更早自动清理，不长期保存 · 次日 0 点自动统计昨日结果</div>
       </div>
     </div>
     <div class="hist" id="hist"></div>
@@ -262,6 +272,18 @@
     return '<span class="yn unknown">? 未知</span>';
   }
   function ymdShort(d){ return String(d || "").slice(5); }
+  function localDateStr(offsetDays){
+    var t = new Date();
+    t.setDate(t.getDate() + (offsetDays || 0));
+    return t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2);
+  }
+  function relDayName(d){
+    if (!d) return "";
+    if (d === localDateStr(0)) return "今日";
+    if (d === localDateStr(-1)) return "昨日";
+    if (d === localDateStr(-2)) return "前天";
+    return "";
+  }
 
   function sortedDays(){
     var days = (state.data && state.data.days) || {};
@@ -432,6 +454,29 @@
     return '<span class="u">' + side + '–</span>';
   }
 
+  function renderDayChips(){
+    var box = document.getElementById("dayChips");
+    if (!box) return;
+    var days = (state.data && state.data.days) || {};
+    var cur = state.date || latestDay();
+    var html = "";
+    for (var i = 0; i < 3; i++){
+      var d = localDateStr(-i);
+      var has = !!(days[d] && days[d].friends);
+      var nm = i === 0 ? "今日" : (i === 1 ? "昨日" : "前天");
+      html += '<button type="button" class="dchip' + (d === cur ? " active" : "") + (has ? "" : " nodata") +
+        '" data-date="' + esc(d) + '" title="' + esc(d + (has ? " · 点击查看" : " · 无记录")) + '">' +
+        esc(nm) + ' ' + esc(ymdShort(d)) + (has ? "" : " · 无") + '</button>';
+    }
+    box.innerHTML = html;
+    Array.prototype.forEach.call(box.querySelectorAll(".dchip"), function(b){
+      b.addEventListener("click", function(){
+        state.date = b.getAttribute("data-date");
+        renderAll();
+      });
+    });
+  }
+
   function renderGroups(rec){
     var box = document.getElementById("groups");
     var title = document.getElementById("dayTitle");
@@ -445,13 +490,18 @@
       return;
     }
     if (!rec){
-      box.innerHTML = '<div class="empty">该日期没有记录</div>';
+      var dsel = state.date || latestDay();
+      var relSel = relDayName(dsel);
+      title.textContent = (relSel ? relSel + "火花列表 · " : "火花列表 · ") + (dsel || "—");
+      sub.textContent = "该日期没有记录（数据只保留最近 3 天：今天 / 昨天 / 前天）";
+      badge.innerHTML = "";
+      box.innerHTML = '<div class="empty">该日期没有记录（数据只保留最近 3 天：今天 / 昨天 / 前天，更早自动清理）</div>';
       return;
     }
-    var dNow = new Date();
-    var todayStr = dNow.getFullYear() + "-" + ("0" + (dNow.getMonth() + 1)).slice(-2) + "-" + ("0" + dNow.getDate()).slice(-2);
+    var todayStr = localDateStr(0);
     var isLatest = rec.date === latestDay();
-    title.textContent = (rec.date === todayStr ? "今日火花列表 · " : (isLatest ? "昨日统计 · " : "火花列表 · ")) + rec.date + (rec.dry_run ? "（演练）" : "");
+    var relName = relDayName(rec.date);
+    title.textContent = (relName ? relName + "火花列表 · " : "火花列表 · ") + rec.date + (rec.dry_run ? "（演练）" : "");
     sub.textContent = "运行时间 " + (rec.date || "") + " " + (rec.at || "") + " · " + (dySummaryOf(bucketFriends(rec)) || rec.summary || "");
     var hState = recHealth(rec);
     badge.innerHTML = '<span class="res ' + (hState === "ok" ? "good" : "bad") + '">' +
@@ -518,8 +568,9 @@
       var rH = recHealth(r);
       var stCls = rH === "ok" ? "good" : "bad";
       var stTxt = rH === "ok" ? "成功" : "失败";
+      var rRel = relDayName(d);
       return '<div class="hrow' + (d === cur ? " active" : "") + '" data-date="' + esc(d) + '">' +
-        '<div class="h-date">' + esc(d) + '</div>' +
+        '<div class="h-date">' + esc(d) + (rRel ? '<span class="h-rel">' + rRel + '</span>' : '') + '</div>' +
         '<div><span class="res ' + stCls + '" style="padding:1px 8px">' + stTxt + '</span></div>' +
         '<div class="h-nums">' +
           '<span>火花 <b>' + esc(c.tracked != null ? c.tracked : (r.friends || []).length) + '</b></span>' +
@@ -555,6 +606,7 @@
     renderStamp();
     renderAlerts(rec);
     renderKpis(rec);
+    renderDayChips();
     renderGroups(rec);
     renderHist();
   }
@@ -599,10 +651,18 @@
       });
   }
 
+  function pickInitialDate(){
+    var keys = sortedDays();
+    var q = "";
+    try { q = new URLSearchParams(location.search).get("date") || ""; } catch (e) { q = ""; }
+    if (q && keys.indexOf(q) >= 0) return q;
+    return latestDay();
+  }
+
   document.getElementById("btnRefresh").addEventListener("click", function(){ fetchLatest(); });
 
   loadSnapshot();
-  if (state.data) state.date = latestDay();
+  if (state.data) state.date = pickInitialDate();
   renderAll();
   fetchLatest();
 })();

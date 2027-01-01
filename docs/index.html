@@ -187,8 +187,26 @@
   .failbox ul{margin:0;padding-left:16px}
   .failbox li{margin:1px 0;word-break:break-word}
 
-  /* 近 7 天 */
-  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  /* 昨日数据面板 + 近 3 天 */
+  .ypanel{margin-bottom:12px;border:1px solid rgba(129,140,248,.38);border-radius:14px;padding:12px 14px;
+    background:linear-gradient(180deg,rgba(129,140,248,.12),var(--panel2) 70%);box-shadow:0 10px 30px rgba(0,0,0,.2)}
+  .ypanel[hidden]{display:none}
+  .ypanel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+  .ypanel-head b{font-size:15px}
+  .ypanel-date{font-size:12px;font-weight:700;color:#c7d2fe;margin-left:4px}
+  .ypanel-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .ycard{border:1px solid var(--line2);border-radius:11px;background:rgba(15,23,42,.5);padding:9px 11px;margin-top:8px}
+  .yhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .yhead .yname{font-weight:700;font-size:13px}
+  .yhead .ysum{font-size:11.5px;color:var(--muted)}
+  .ycard .kpis{margin-top:6px}
+  .ycard .dygroups{margin-top:7px}
+  .ycard .failbox{margin-top:7px}
+  .yempty2{font-size:11.5px;color:var(--faint);padding:4px 2px}
+  .ylink{color:#a5b4fc;cursor:pointer;font-size:11px;font-weight:700;white-space:nowrap;margin-left:auto}
+  .ylink:hover{text-decoration:underline}
+
+  .week{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
   .day{display:flex;flex-direction:column;align-items:center;gap:3px}
   .day i{width:100%;height:7px;border-radius:4px;background:rgba(148,163,184,.18);display:block}
   .day.ok i{background:var(--ok)} .day.warn i{background:var(--warn)}
@@ -223,10 +241,22 @@
     </div>
     <div class="tools">
       <div class="stamp" id="stamp">加载中…</div>
+      <button class="btn" id="ydayBtn" onclick="toggleYesterday()">昨日数据</button>
       <button class="btn" id="refreshBtn" onclick="refresh(true)">↻ 刷新</button>
       <a class="btn" target="_blank" rel="noopener" href="https://github.com/rongbin153/workbuddy-checkin-public/actions">Actions ↗</a>
     </div>
   </header>
+
+  <section class="ypanel" id="ydayPanel" hidden>
+    <div class="ypanel-head">
+      <div>
+        <b>昨日数据</b><span class="ypanel-date" id="ydayDate"></span>
+        <div class="ypanel-sub">各平台昨天的统计结果（昨天 0 点统计）· 历史数据只保留最近 3 天（今天 / 昨天 / 前天），更早自动清理</div>
+      </div>
+      <button class="btn" onclick="toggleYesterday(false)">收起</button>
+    </div>
+    <div id="ydayBody"></div>
+  </section>
 
   <section class="summary" id="summary"></section>
   <section class="issues" id="issues"></section>
@@ -234,11 +264,11 @@
 
   <footer>
     <div id="footTime">—</div>
-    <div>数据只含签到汇总，不含任何凭据 · 每 2 小时自动刷新</div>
+    <div>数据只含签到汇总，不含任何凭据 · 每 2 小时自动刷新 · 历史只保留最近 3 天</div>
   </footer>
 </div>
 
-<script id="snapshot-data" type="application/json">{"schema":2,"generated_at":"2027-01-02 00:50:29","generated_at_iso":"2027-01-02T00:50:29.515131+08:00","repo":"rongbin153/workbuddy-checkin-public","repo_url":"https://github.com/rongbin153/workbuddy-checkin-public","today":"2027-01-02","yesterday":"2027-01-01","summary":{"total":5,"today_ok":0,"today_issue":0,"today_pending":5,"yesterday_ok":4,"yesterday_issue":1,"alerts_danger":0,"alerts_warn":0},"alerts":[],"platforms":[{"id":"workbuddy","name":"WorkBuddy","emoji":"⚡","subtitle":"积分签到 + 小小熊成长中心","today_state":"pending","today_text":"待运行","today":{"date":"2027-01-02","ok":null,"state":"pending","summary":"今日待运行（计划 00:15 起）","rewards":[],"balances":[],"checks":[],"failures":[],"run_time":"","duration_s":null,"run_url":null},"yesterday":{"date":"2027-01-01","state":"ok","label":"成功","summary":"今日 +310 积分 · 连续 62 天"},"compare":{"state":"pending","text":"今日待运行 · 昨日成功"},"schedule_text":"每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15","next_run_at":"2027-01-02 08:15:00","days":[{"date":"2026-12-27","short":"12-27","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-28","short":"12-28","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-29","short":"12-29","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-30","short":"12-30","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-31","short":"12-31","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2027-01-01","short":"01-01","state":"ok","label":"成功","is_today":false,"future":false},{"date":"2027-01-02","short":"01-02","state":"pending","label":"待运行","is_today":true,"future":false}],"alerts":[],"wf_url":"https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkin.yml","log_url":null,"footer":"今日暂无运行记录"},{"id":"netease","name":"网易云音乐","emoji":"🎵","subtitle":"黑胶乐签 · 成长值任务 · 云贝","today_state":"pending","today_text":"待运行","today":{"date":"2027-01-02","ok":null,"state":"pending","summary":"今日待运行（计划 08:00）","rewards":[],"balances":[],"checks":[],"failures":[],"run_time":"","duration_s":null,"run_url":null},"yesterday":{"date":"2027-01-01","state":"warn","label":"部分失败","summary":"成长值 +23 · 云贝 +660"},"compare":{"state":"pending","text":"今日待运行 · 昨日部分失败"},"schedule_text":"每天 08:00","next_run_at":"2027-01-02 08:00:00","days":[{"date":"2026-12-27","short":"12-27","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-28","short":"12-28","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-29","short":"12-29","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-30","short":"12-30","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-31","short":"12-31","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2027-01-01","short":"01-01","state":"warn","label":"部分失败","is_today":false,"future":false},{"date":"2027-01-02","short":"01-02","state":"pending","label":"待运行","is_today":true,"future":false}],"alerts":[],"wf_url":"https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkinhub.yml","log_url":null,"footer":"今日暂无运行记录"},{"id":"bilibili","name":"B站","emoji":"📺","subtitle":"每日经验 · 观看 / 分享","today_state":"pending","today_text":"待运行","today":{"date":"2027-01-02","ok":null,"state":"pending","summary":"今日待运行（计划 08:00）","rewards":[],"balances":[],"checks":[],"failures":[],"run_time":"","duration_s":null,"run_url":null},"yesterday":{"date":"2027-01-01","state":"ok","label":"成功","summary":"今日 +10 经验"},"compare":{"state":"pending","text":"今日待运行 · 昨日成功"},"schedule_text":"每天 08:00","next_run_at":"2027-01-02 08:00:00","days":[{"date":"2026-12-27","short":"12-27","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-28","short":"12-28","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-29","short":"12-29","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-30","short":"12-30","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-31","short":"12-31","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2027-01-01","short":"01-01","state":"ok","label":"成功","is_today":false,"future":false},{"date":"2027-01-02","short":"01-02","state":"pending","label":"待运行","is_today":true,"future":false}],"alerts":[],"wf_url":"https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkinhub.yml","log_url":null,"footer":"今日暂无运行记录"},{"id":"doubao","name":"豆包","emoji":"💬","subtitle":"每日签到领额度（本机定时）","today_state":"pending","today_text":"待运行","today":{"date":"2027-01-02","ok":null,"state":"pending","summary":"今日待运行（计划 08:00）","rewards":[],"balances":[],"checks":[],"failures":[],"run_time":"","duration_s":null,"run_url":null},"yesterday":{"date":"2027-01-01","state":"ok","label":"成功","summary":"+200 额度 · 连签 1 天"},"compare":{"state":"pending","text":"今日待运行 · 昨日成功"},"schedule_text":"每天 08:00（本机计划任务）","next_run_at":"2027-01-02 08:00:00","days":[{"date":"2026-12-27","short":"12-27","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-28","short":"12-28","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-29","short":"12-29","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-30","short":"12-30","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-31","short":"12-31","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2027-01-01","short":"01-01","state":"ok","label":"成功","is_today":false,"future":false},{"date":"2027-01-02","short":"01-02","state":"pending","label":"待运行","is_today":true,"future":false}],"alerts":[],"wf_url":null,"log_url":null,"footer":"本机计划任务 08:00 · 日志 checkin.log"},{"id":"douyin","name":"抖音火花","emoji":"🔥","subtitle":"云端 23:30 自动续火 · 次日 0 点出统计","today_state":"pending","today_text":"待运行","today":{"date":"2027-01-02","ok":null,"state":"pending","summary":"今日待运行（计划 23:30 发送）· 昨日统计 01-01","rewards":[],"balances":[],"checks":[],"failures":[],"run_time":"","duration_s":null,"run_url":null,"groups":[{"key":"ok","label":"已续上","count":23,"items":[{"name":"祝进宇","days":833,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"欧一洺","days":738,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"刘家政","days":660,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"范智豪","days":587,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"冯健灏","days":573,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"李文国","days":539,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"陈俊杰","days":522,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"何真鹏","days":513,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"高钊杰","days":504,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"刘炜烽","days":469,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"毛智杰","days":449,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"冯志航","days":448,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"吴辉帆","days":361,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"曾芍熙","days":346,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"马中健","days":342,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"阙幼莲","days":309,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"殷铭涛","days":267,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"阿遂","days":256,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"悲画秋","days":182,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"网易云音乐人任务互助","days":114,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"孔圣","days":37,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"吴呜呜","days":31,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"广理职汽车学院团委学生会","days":12,"me":true,"peer":true,"note":"","sent":"","relight":""}]},{"key":"relight","label":"重燃中","count":4,"items":[{"name":"冯昊哲","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"2/3"},{"name":"朱雪冰","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"1/3"},{"name":"锦翊","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"1/3"},{"name":"陈政宇","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"1/3"}]},{"key":"broken","label":"已断（当天断火）","count":0,"items":[]}],"groups_date":"2027-01-01","groups_summary":"已续 23 · 重燃中 4","groups_state":"ok"},"yesterday":{"date":"2027-01-01","state":"ok","label":"成功","summary":"已续 23 · 重燃中 4"},"compare":{"state":"pending","text":"今日待运行 · 昨日成功"},"schedule_text":"每天 23:15 云端触发 → 23:30 起补发（23:30~23:59）· 次日 0 点更新统计","next_run_at":"2027-01-02 23:15:00","days":[{"date":"2026-12-27","short":"12-27","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-28","short":"12-28","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-29","short":"12-29","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-30","short":"12-30","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2026-12-31","short":"12-31","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2027-01-01","short":"01-01","state":"ok","label":"成功","is_today":false,"future":false},{"date":"2027-01-02","short":"01-02","state":"pending","label":"待运行","is_today":true,"future":false}],"alerts":[],"wf_url":"https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/douyin.yml","log_url":"https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53165838450","footer":"最近运行 00:26 · 耗时 1 分 23 秒"}]}</script>
+<script id="snapshot-data" type="application/json">{"schema":2,"generated_at":"2027-01-02 00:54:42","generated_at_iso":"2027-01-02T00:54:42.667002+08:00","repo":"rongbin153/workbuddy-checkin-public","repo_url":"https://github.com/rongbin153/workbuddy-checkin-public","today":"2027-01-02","yesterday":"2027-01-01","summary":{"total":5,"today_ok":0,"today_issue":0,"today_pending":5,"yesterday_ok":4,"yesterday_issue":1,"alerts_danger":0,"alerts_warn":0},"alerts":[],"platforms":[{"id":"workbuddy","name":"WorkBuddy","emoji":"⚡","subtitle":"积分签到 + 小小熊成长中心","today_state":"pending","today_text":"待运行","today":{"date":"2027-01-02","ok":null,"state":"pending","summary":"今日待运行（计划 00:15 起）","rewards":[],"balances":[],"checks":[],"failures":[],"run_time":"","duration_s":null,"run_url":null},"yesterday":{"date":"2027-01-01","state":"ok","label":"成功","summary":"今日 +310 积分 · 连续 62 天","detail":{"date":"2027-01-01","state":"ok","summary":"今日 +310 积分 · 连续 62 天","rewards":[{"label":"今日积分","value":"+310","unit":""}],"failures":[],"run_time":"","label":"成功"}},"compare":{"state":"pending","text":"今日待运行 · 昨日成功"},"schedule_text":"每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15","next_run_at":"2027-01-02 08:15:00","days":[{"date":"2026-12-31","short":"12-31","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2027-01-01","short":"01-01","state":"ok","label":"成功","is_today":false,"future":false},{"date":"2027-01-02","short":"01-02","state":"pending","label":"待运行","is_today":true,"future":false}],"alerts":[],"wf_url":"https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkin.yml","log_url":null,"footer":"今日暂无运行记录"},{"id":"netease","name":"网易云音乐","emoji":"🎵","subtitle":"黑胶乐签 · 成长值任务 · 云贝","today_state":"pending","today_text":"待运行","today":{"date":"2027-01-02","ok":null,"state":"pending","summary":"今日待运行（计划 08:00）","rewards":[],"balances":[],"checks":[],"failures":[],"run_time":"","duration_s":null,"run_url":null},"yesterday":{"date":"2027-01-01","state":"warn","label":"部分失败","summary":"成长值 +23 · 云贝 +660","detail":{"date":"2027-01-01","state":"warn","summary":"成长值 +23 · 云贝 +660","rewards":[{"label":"成长值","value":"+23","unit":""},{"label":"云贝","value":"+660","unit":""}],"failures":[],"run_time":"","label":"部分失败"}},"compare":{"state":"pending","text":"今日待运行 · 昨日部分失败"},"schedule_text":"每天 08:00","next_run_at":"2027-01-02 08:00:00","days":[{"date":"2026-12-31","short":"12-31","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2027-01-01","short":"01-01","state":"warn","label":"部分失败","is_today":false,"future":false},{"date":"2027-01-02","short":"01-02","state":"pending","label":"待运行","is_today":true,"future":false}],"alerts":[],"wf_url":"https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkinhub.yml","log_url":null,"footer":"今日暂无运行记录"},{"id":"bilibili","name":"B站","emoji":"📺","subtitle":"每日经验 · 观看 / 分享","today_state":"pending","today_text":"待运行","today":{"date":"2027-01-02","ok":null,"state":"pending","summary":"今日待运行（计划 08:00）","rewards":[],"balances":[],"checks":[],"failures":[],"run_time":"","duration_s":null,"run_url":null},"yesterday":{"date":"2027-01-01","state":"ok","label":"成功","summary":"今日 +10 经验","detail":{"date":"2027-01-01","state":"ok","summary":"今日 +10 经验","rewards":[{"label":"今日经验","value":"+10","unit":""}],"failures":[],"run_time":"","label":"成功"}},"compare":{"state":"pending","text":"今日待运行 · 昨日成功"},"schedule_text":"每天 08:00","next_run_at":"2027-01-02 08:00:00","days":[{"date":"2026-12-31","short":"12-31","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2027-01-01","short":"01-01","state":"ok","label":"成功","is_today":false,"future":false},{"date":"2027-01-02","short":"01-02","state":"pending","label":"待运行","is_today":true,"future":false}],"alerts":[],"wf_url":"https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkinhub.yml","log_url":null,"footer":"今日暂无运行记录"},{"id":"doubao","name":"豆包","emoji":"💬","subtitle":"每日签到领额度（本机定时）","today_state":"pending","today_text":"待运行","today":{"date":"2027-01-02","ok":null,"state":"pending","summary":"今日待运行（计划 08:00）","rewards":[],"balances":[],"checks":[],"failures":[],"run_time":"","duration_s":null,"run_url":null},"yesterday":{"date":"2027-01-01","state":"ok","label":"成功","summary":"+200 额度 · 连签 1 天","detail":{"date":"2027-01-01","state":"ok","summary":"+200 额度 · 连签 1 天","rewards":[{"label":"今日额度","value":"+200","unit":"","tone":"good"}],"balances":[{"label":"连签","value":"1","unit":"天","tone":"primary"}],"failures":[],"run_time":"16:04","label":"成功"}},"compare":{"state":"pending","text":"今日待运行 · 昨日成功"},"schedule_text":"每天 08:00（本机计划任务）","next_run_at":"2027-01-02 08:00:00","days":[{"date":"2026-12-31","short":"12-31","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2027-01-01","short":"01-01","state":"ok","label":"成功","is_today":false,"future":false},{"date":"2027-01-02","short":"01-02","state":"pending","label":"待运行","is_today":true,"future":false}],"alerts":[],"wf_url":null,"log_url":null,"footer":"本机计划任务 08:00 · 日志 checkin.log"},{"id":"douyin","name":"抖音火花","emoji":"🔥","subtitle":"云端 23:30 自动续火 · 次日 0 点出统计","today_state":"pending","today_text":"待运行","today":{"date":"2027-01-02","ok":null,"state":"pending","summary":"今日待运行（计划 23:30 发送）· 昨日统计 01-01","rewards":[],"balances":[],"checks":[],"failures":[],"run_time":"","duration_s":null,"run_url":null,"groups":[{"key":"ok","label":"已续上","count":23,"items":[{"name":"祝进宇","days":833,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"欧一洺","days":738,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"刘家政","days":660,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"范智豪","days":587,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"冯健灏","days":573,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"李文国","days":539,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"陈俊杰","days":522,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"何真鹏","days":513,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"高钊杰","days":504,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"刘炜烽","days":469,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"毛智杰","days":449,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"冯志航","days":448,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"吴辉帆","days":361,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"曾芍熙","days":346,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"马中健","days":342,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"阙幼莲","days":309,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"殷铭涛","days":267,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"阿遂","days":256,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"悲画秋","days":182,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"网易云音乐人任务互助","days":114,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"孔圣","days":37,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"吴呜呜","days":31,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"广理职汽车学院团委学生会","days":12,"me":true,"peer":true,"note":"","sent":"","relight":""}]},{"key":"relight","label":"重燃中","count":4,"items":[{"name":"冯昊哲","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"2/3"},{"name":"朱雪冰","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"1/3"},{"name":"锦翊","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"1/3"},{"name":"陈政宇","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"1/3"}]},{"key":"broken","label":"已断（当天断火）","count":0,"items":[]}],"groups_date":"2027-01-01","groups_summary":"已续 23 · 重燃中 4","groups_state":"ok"},"yesterday":{"date":"2027-01-01","state":"ok","label":"成功","summary":"已续 23 · 重燃中 4","detail":{"date":"2027-01-01","state":"ok","summary":"已续 23 · 重燃中 4","rewards":[{"label":"今日已续","value":"23","unit":"人","tone":"good"},{"label":"自动补发","value":"0","unit":"条","tone":"primary"},{"label":"火花总数","value":"27","unit":"个","tone":"normal"}],"groups":[{"key":"ok","label":"已续上","count":23,"items":[{"name":"祝进宇","days":833,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"欧一洺","days":738,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"刘家政","days":660,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"范智豪","days":587,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"冯健灏","days":573,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"李文国","days":539,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"陈俊杰","days":522,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"何真鹏","days":513,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"高钊杰","days":504,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"刘炜烽","days":469,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"毛智杰","days":449,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"冯志航","days":448,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"吴辉帆","days":361,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"曾芍熙","days":346,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"马中健","days":342,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"阙幼莲","days":309,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"殷铭涛","days":267,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"阿遂","days":256,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"悲画秋","days":182,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"网易云音乐人任务互助","days":114,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"孔圣","days":37,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"吴呜呜","days":31,"me":true,"peer":true,"note":"","sent":"","relight":""},{"name":"广理职汽车学院团委学生会","days":12,"me":true,"peer":true,"note":"","sent":"","relight":""}]},{"key":"relight","label":"重燃中","count":4,"items":[{"name":"冯昊哲","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"2/3"},{"name":"朱雪冰","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"1/3"},{"name":"锦翊","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"1/3"},{"name":"陈政宇","days":0,"me":true,"peer":true,"note":"","sent":"","relight":"1/3"}]},{"key":"broken","label":"已断（当天断火）","count":0,"items":[]}],"groups_summary":"已续 23 · 重燃中 4","failures":[],"run_time":"23:41","label":"成功"}},"compare":{"state":"pending","text":"今日待运行 · 昨日成功"},"schedule_text":"每天 23:15 云端触发 → 23:30 起补发（23:30~23:59）· 次日 0 点更新统计","next_run_at":"2027-01-02 23:15:00","days":[{"date":"2026-12-31","short":"12-31","state":"none","label":"无记录","is_today":false,"future":false},{"date":"2027-01-01","short":"01-01","state":"ok","label":"成功","is_today":false,"future":false},{"date":"2027-01-02","short":"01-02","state":"pending","label":"待运行","is_today":true,"future":false}],"alerts":[],"wf_url":"https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/douyin.yml","log_url":"https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53165838450","footer":"最近运行 00:26 · 耗时 1 分 23 秒"}]}</script>
 <script>
 (function(){
   "use strict";
@@ -339,7 +369,8 @@
     if (m.other) parts.push("其他 " + m.other);
     return parts.join(" · ");
   }
-  function renderDouyinGroups(groups){
+  function renderDouyinGroups(groups, emptyTxt){
+    var emptyLine = emptyTxt || "今日没有刚断的火花";
     groups = (groups || []).slice();
     // 「已断（当天断火）」常驻：后端没给这个分组时前端补一个 0 人空组（排在重燃中之后、失败之前）
     if (!groups.some(function(g){ return g.key === "broken"; })) {
@@ -358,7 +389,7 @@
         '<span class="g-count">' + esc(g.count) + ' 人</span></summary>' +
         '<div class="dylist">';
       if (!(g.items || []).length) {
-        html += '<div class="dyempty">今日没有刚断的火花</div>';
+        html += '<div class="dyempty">' + esc(emptyLine) + '</div>';
       }
       (g.items || []).forEach(function(it){
         var isRel = g.key === "relight";
@@ -374,6 +405,78 @@
       html += '</div></details>';
     });
     return html + '</div>';
+  }
+
+  // ---- 昨日数据面板（各平台昨天 0 点统计结果；只展示保留的最近 3 天） ----
+  function yBadge(st){
+    var map = { ok: ["成功", "ok"], warn: ["部分失败", "warn"], fail: ["失败", "fail"] };
+    var m = map[st];
+    if (!m) return '<span class="badge pending">无记录</span>';
+    return '<span class="badge ' + m[1] + '">' + m[0] + '</span>';
+  }
+  function yKpiList(list){
+    var html = "";
+    (list || []).forEach(function(m){
+      var unit = m.unit ? '<span class="k-unit">' + esc(m.unit) + '</span>' : '';
+      var val = (m.value == null ? "" : m.value);
+      html += '<div class="kpi ' + esc(m.tone || "normal") + '"><div class="k-lab">' + esc(m.label || "") + '</div>' +
+              '<div class="k-val" title="' + esc(val) + '">' + esc(val) + unit + '</div></div>';
+    });
+    return html;
+  }
+  function renderYesterday(){
+    var d = state.data;
+    var body = document.getElementById("ydayBody");
+    if (!d || !body) return;
+    var yday = d.yesterday || "";
+    var btn = document.getElementById("ydayBtn");
+    if (btn) btn.textContent = "昨日数据" + (yday ? " · " + yday.slice(5) : "");
+    var dt = document.getElementById("ydayDate");
+    if (dt) dt.textContent = yday ? "· " + yday : "";
+    var html = "";
+    (d.platforms || []).forEach(function(p){
+      var y = p.yesterday || {};
+      var det = y.detail || null;
+      var st = (det && det.state) || y.state || null;
+      var sum = (det && det.summary) || y.summary || "昨日无记录";
+      html += '<div class="ycard" id="yday-' + esc(p.id) + '">' +
+        '<div class="yhead"><span>' + esc(p.emoji || "•") + '</span><span class="yname">' + esc(p.name) + '</span>' +
+        yBadge(st) + '<span class="ysum">' + esc(sum) + '</span></div>';
+      if (det) {
+        var kp = (det.rewards || []).concat(det.balances || []);
+        if (kp.length) html += '<div class="kpis">' + yKpiList(kp) + '</div>';
+        if (p.id === "douyin" && det.groups && det.groups.length) {
+          html += renderDouyinGroups(det.groups, "当日没有刚断的火花");
+        }
+        if (det.failures && det.failures.length) {
+          html += '<div class="failbox"><b>昨日失败 / 需关注</b><ul>';
+          det.failures.forEach(function(f){ html += '<li>' + esc(f) + '</li>'; });
+          html += '</ul></div>';
+        }
+      } else {
+        html += '<div class="yempty2">昨日没有记录（历史数据只保留最近 3 天：今天 / 昨天 / 前天）</div>';
+      }
+      html += '</div>';
+    });
+    body.innerHTML = html || '<div class="yempty2">暂无昨日数据</div>';
+  }
+  function toggleYesterday(show){
+    var el = document.getElementById("ydayPanel");
+    if (!el) return;
+    var open = (typeof show === "boolean") ? show : el.hidden;
+    el.hidden = !open;
+    if (open) {
+      renderYesterday();
+      if (el.scrollIntoView) el.scrollIntoView({behavior: "smooth", block: "start"});
+    }
+  }
+  function openYesterday(pid){
+    var el = document.getElementById("ydayPanel");
+    if (!el) return;
+    el.hidden = false;
+    renderYesterday();
+    var target = (pid && document.getElementById("yday-" + pid)) || el;
+    if (target.scrollIntoView) target.scrollIntoView({behavior: "smooth", block: "center"});
   }
 
   function renderCard(p){
@@ -393,7 +496,8 @@
     var yText = y.state ? ("昨日 " + y.label) : "昨日无记录";
     html += '<div class="cmpbar ' + esc(cmp.state || "") + '">' +
       '<span class="yday ' + yCls + '">' + esc(yText) + '</span>' +
-      '<span class="cmp-text">' + esc(cmp.text || "") + '</span></div>';
+      '<span class="cmp-text">' + esc(cmp.text || "") + '</span>' +
+      '<span class="ylink" data-pid="' + esc(p.id) + '" onclick="openYesterday(this.dataset.pid)">查看昨日 ›</span></div>';
 
     // KPI：今日获得 + 当前余额
     var kpis = (t.rewards || []).concat(t.balances || []);
@@ -437,9 +541,9 @@
       html += '</div>';
     }
 
-    // 近 7 天
+    // 近 3 天（更早的数据自动清理）
     if (p.days && p.days.length) {
-      html += '<div class="week" title="近 7 天结果（左旧右新）">';
+      html += '<div class="week" title="近 3 天结果（左旧右新；更早的数据自动清理）">';
       p.days.forEach(function(d){
         var st = d.state || "none";
         html += '<div class="day ' + esc(st) + (d.is_today ? " today" : "") + '" title="' + esc(d.date + " · " + d.label) + '">' +
@@ -470,6 +574,7 @@
     renderStamp();
     renderSummary();
     renderIssues();
+    renderYesterday();
     document.getElementById("grid").innerHTML = (state.data.platforms || []).map(renderCard).join("");
     document.getElementById("footTime").textContent =
       '今日 ' + (state.data.today || "—") + ' · 对比昨日 ' + (state.data.yesterday || "—") +
@@ -508,6 +613,8 @@
   }
 
   window.refresh = refresh;
+  window.toggleYesterday = toggleYesterday;
+  window.openYesterday = openYesterday;
   render();
   refresh(false);
   setInterval(function(){ refresh(false); }, 5 * 60 * 1000);

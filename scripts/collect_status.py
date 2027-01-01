@@ -4,7 +4,9 @@
 模型（v2，按「天」看结果）：
 - 每个平台：今日结果（成功/部分失败/失败/待运行）、今日获得、当前余额、关键任务检查项、失败明细；
 - 自动和昨天对比（昨日成功 / 昨日失败 / 相比昨日恢复或变差 / 首日无记录）；
-- 每天的结果写入 status/daily_history.json，供次日对比与近 7 天走势展示；
+- 每天的结果写入 status/daily_history.json，供次日对比与近 3 天走势展示；
+- 历史数据只保留最近 3 天（今天 / 昨天 / 前天），更早的自动清理，不长期保存；
+- 每个平台附带 yesterday.detail（昨日详细结果，抖音含昨日分组名单），供「昨日数据」入口查看；
 - 只输出面板需要的信息，不输出任何凭据内容。
 """
 from __future__ import annotations
@@ -26,6 +28,8 @@ API = "https://api.github.com"
 BJ = datetime.timezone(datetime.timedelta(hours=8))
 TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\s?")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 历史数据只保留最近 KEEP_DAYS 天（今天 / 昨天 / 前天），更早的自动清理
+KEEP_DAYS = 3
 
 PLATFORMS = [
     {
@@ -875,6 +879,50 @@ def _douyin_prev_friends(dy_days: dict, date_str: str) -> list:
     return fr if isinstance(fr, list) else []
 
 
+def _douyin_daily_from_rec(day: str, rec: dict, dy_days: dict) -> dict:
+    """由某天的抖音记录还原当天完整结果（今日卡片与「昨日数据」共用）。"""
+    state, reasons = _douyin_health(rec)
+    counts = rec.get("counts") if isinstance(rec.get("counts"), dict) else {}
+    friends = rec.get("friends") if isinstance(rec.get("friends"), list) else []
+    groups = build_douyin_groups(friends, _douyin_prev_friends(dy_days, day))
+    rewards = []
+    if counts or friends:
+        rewards.append({"label": "今日已续", "value": str(counts.get("kept", 0)), "unit": "人", "tone": "good"})
+        rewards.append({"label": "自动补发", "value": str(counts.get("sent", 0)), "unit": "条", "tone": "primary"})
+        rewards.append({"label": "火花总数", "value": str(counts.get("tracked", len(friends))), "unit": "个", "tone": "normal"})
+    checks = []
+    for g in groups:
+        checks.append({
+            "label": g["label"],
+            "state": "ok" if g["key"] in ("ok", "wait", "sent", "relight") else "warn",
+            "detail": "%d 人" % g["count"],
+        })
+    if not checks:
+        checks.append({
+            "label": "火花检测",
+            "state": "ok" if state == "ok" else "warn",
+            "detail": str(rec.get("summary") or ("登录失效" if state == "fail" else "")),
+        })
+    failures = []
+    for g in groups:
+        if g["key"] == "fail" and g["count"]:
+            detail = "、".join(
+                (it["name"] + ("（" + it["note"] + "）" if it.get("note") else "")) for it in g["items"]
+            )
+            failures.append("发送失败 / 未发送 %d 人：%s" % (g["count"], detail))
+    if not failures:
+        failures = reasons
+    if not failures and state == "fail":
+        failures = [str(rec.get("summary") or rec.get("error") or "今日自动续火失败")]
+    summary = _douyin_groups_summary(groups) or str(rec.get("summary") or "")
+    return {
+        "date": day, "ok": state == "ok", "state": state, "summary": summary,
+        "rewards": rewards, "balances": [], "checks": checks, "failures": failures[:4], "groups": groups,
+        "groups_date": day, "groups_summary": _douyin_groups_summary(groups),
+        "run_time": str(rec.get("at") or ""), "duration_s": None, "run_url": None,
+    }
+
+
 def build_douyin(today: str, dy_days: dict) -> dict:
     rec = dy_days.get(today)
     if not isinstance(rec, dict):
@@ -894,46 +942,46 @@ def build_douyin(today: str, dy_days: dict) -> dict:
             out["groups_state"] = douyin_state(prev)
             return out
         return empty_daily(today, "今日待运行（计划 23:30 发送）")
-    state = douyin_state(rec)
-    counts = rec.get("counts") if isinstance(rec.get("counts"), dict) else {}
-    friends = rec.get("friends") if isinstance(rec.get("friends"), list) else []
-    groups = build_douyin_groups(friends, _douyin_prev_friends(dy_days, today))
-    rewards = []
-    if counts or friends:
-        rewards.append({"label": "今日已续", "value": str(counts.get("kept", 0)), "unit": "人", "tone": "good"})
-        rewards.append({"label": "自动补发", "value": str(counts.get("sent", 0)), "unit": "条", "tone": "primary"})
-        rewards.append({"label": "火花总数", "value": str(counts.get("tracked", len(friends))), "unit": "个", "tone": "normal"})
-    checks = []
-    for g in groups:
-        checks.append({
-            "label": g["label"],
-            "state": "ok" if g["key"] in ("ok", "wait", "sent", "relight") else "warn",
-            "detail": "%d 人" % g["count"],
-        })
-    if not checks:
-        checks.append({
-            "label": "火花检测",
-            "state": "ok" if state == "ok" else "warn",
-            "detail": str(rec.get("summary") or ("登录失效" if state == "fail" else "")),
-        })
-    state, reasons = _douyin_health(rec)
-    failures = []
-    for g in groups:
-        if g["key"] == "fail" and g["count"]:
-            detail = "、".join(
-                (it["name"] + ("（" + it["note"] + "）" if it.get("note") else "")) for it in g["items"]
-            )
-            failures.append("发送失败 / 未发送 %d 人：%s" % (g["count"], detail))
-    if not failures:
-        failures = reasons
-    if not failures and state == "fail":
-        failures = [str(rec.get("summary") or rec.get("error") or "今日自动续火失败")]
-    return {
-        "date": today, "ok": state == "ok", "state": state, "summary": str(rec.get("summary") or ""),
-        "rewards": rewards, "balances": [], "checks": checks, "failures": failures[:4], "groups": groups,
-        "groups_date": today, "groups_summary": _douyin_groups_summary(groups),
-        "run_time": str(rec.get("at") or ""), "duration_s": None, "run_url": None,
-    }
+    return _douyin_daily_from_rec(today, rec, dy_days)
+
+
+def build_yesterday_detail(pid: str, yday: str, y_state, y_summary: str,
+                           dy_days: dict, db_days: dict, hist_days: dict):
+    """构造昨日详细结果（供面板「昨日数据」入口展示）；昨日无记录返回 None。"""
+    if not y_state:
+        return None
+    rec = None
+    if pid == "douyin":
+        r = dy_days.get(yday)
+        if isinstance(r, dict):
+            d = _douyin_daily_from_rec(yday, r, dy_days)
+            rec = {
+                "date": yday, "state": d["state"], "summary": d["summary"],
+                "rewards": d["rewards"], "groups": d["groups"],
+                "groups_summary": d.get("groups_summary", ""),
+                "failures": d.get("failures") or [], "run_time": d.get("run_time") or "",
+            }
+    elif pid == "doubao":
+        r = db_days.get(yday)
+        if isinstance(r, dict):
+            d = build_doubao(yday, db_days)
+            rec = {
+                "date": yday, "state": d["state"], "summary": d["summary"],
+                "rewards": d["rewards"], "balances": d.get("balances") or [],
+                "failures": d.get("failures") or [], "run_time": d.get("run_time") or "",
+            }
+    if rec is None:
+        h = (hist_days.get(yday) or {}).get(pid)
+        if isinstance(h, dict):
+            rewards = h.get("rewards") if isinstance(h.get("rewards"), list) else []
+            rec = {
+                "date": yday, "state": norm_state(h) or y_state, "summary": str(h.get("summary") or y_summary),
+                "rewards": rewards, "failures": [], "run_time": "",
+            }
+    if rec is None:
+        rec = {"date": yday, "state": y_state, "summary": y_summary or "", "rewards": [], "failures": [], "run_time": ""}
+    rec["label"] = STATE_LABEL.get(rec.get("state"), "无记录")
+    return rec
 
 
 # ---------------------------------------------------------------------------
@@ -985,7 +1033,9 @@ def main() -> int:
     now = now_bj()
     today = now.strftime("%Y-%m-%d")
     yday = (now - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
-    dates7 = [(now - datetime.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(6, -1, -1)]
+    # 只保留最近 KEEP_DAYS 天（今天 / 昨天 / 前天）：更早的数据读取时忽略、写入历史时自动清理
+    cutoff = (now - datetime.timedelta(days=KEEP_DAYS - 1)).strftime("%Y-%m-%d")
+    dates3 = [(now - datetime.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(KEEP_DAYS - 1, -1, -1)]
     cache: dict = {}
 
     # 1) 本地/仓库状态文件
@@ -994,9 +1044,12 @@ def main() -> int:
     db_days = db_doc.get("days") if isinstance(db_doc.get("days"), dict) else {}
     dy_doc = load_json_file(os.path.join(ROOT, "status", "douyin_streak.json"), {})
     dy_days = dy_doc.get("days") if isinstance(dy_doc.get("days"), dict) else {}
+    # 只认最近 3 天的数据（更早的即使文件里还有也不展示、不参与统计）
+    db_days = {k: v for k, v in db_days.items() if isinstance(k, str) and k >= cutoff}
+    dy_days = {k: v for k, v in dy_days.items() if isinstance(k, str) and k >= cutoff}
     history = load_json_file(args.history, {"version": 1, "days": {}})
     hist_days = history.get("days") if isinstance(history.get("days"), dict) else {}
-    hist_days = {k: v for k, v in hist_days.items() if isinstance(v, dict)}
+    hist_days = {k: v for k, v in hist_days.items() if isinstance(v, dict) and isinstance(k, str) and k >= cutoff}
 
     # 2) GitHub Actions 运行记录
     runs_by_wf = {}
@@ -1111,8 +1164,10 @@ def main() -> int:
             "updated_at": iso_bj(now),
         }
     hist_days[today] = today_hist
-    hist_days = {k: hist_days[k] for k in sorted(hist_days.keys())[-14:]}
-    history_out = {"version": 1, "updated_at": iso_bj(now), "days": hist_days}
+    # 数据每 3 天自动清理：只保留最近 3 天（今天 / 昨天 / 前天），前第三天及更早的删掉，不长期保存
+    hist_days = {k: hist_days[k] for k in sorted(hist_days.keys()) if k >= cutoff}
+    history_out = {"version": 1, "updated_at": iso_bj(now), "days": hist_days,
+                   "keep_days": KEEP_DAYS, "cutoff": cutoff}
     try:
         os.makedirs(os.path.dirname(os.path.abspath(args.history)), exist_ok=True)
         with open(args.history, "w", encoding="utf-8") as fh:
@@ -1173,8 +1228,9 @@ def main() -> int:
             summary_counts["pending"] += 1
 
         compare = build_compare(t_state, y_state)
+        y_detail = build_yesterday_detail(pid, yday, y_state, y_sum, dy_days, db_days, hist_days)
         days_strip = []
-        for d in dates7:
+        for d in dates3:
             if d == today:
                 st = t_state
             else:
@@ -1243,7 +1299,8 @@ def main() -> int:
             "today_state": t_state,
             "today_text": TODAY_TEXT.get(t_state, t_state),
             "today": daily,
-            "yesterday": {"date": yday, "state": y_state, "label": STATE_LABEL.get(y_state, "无记录"), "summary": y_sum},
+            "yesterday": {"date": yday, "state": y_state, "label": STATE_LABEL.get(y_state, "无记录"),
+                          "summary": y_sum, "detail": y_detail},
             "compare": compare,
             "schedule_text": meta["schedule_text"],
             "next_run_at": next_run(meta["schedule_points"], now),

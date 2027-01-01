@@ -77,7 +77,7 @@
 - 实测（2027-01-01）：网页 Cookie + 客户端 UA，Playwright 驱动系统 Edge 无头打开活动页 → 点「立即签到」→ `POST /alice/ug/campaign/landing/checkin` 返回 `{"checked_in":true,"reward_amount":200,"continuous_days":1,"idempotent":false}` → 到账 +200 额度（累计获得额度 2400 点）。
 - 幂等判据：签到后重开页面 → 「每日签到」卡片在而「立即签到」按钮消失（页面无「已签到」字样）；脚本点击后会重载页面复核一次。
 - 部署：`D:/programfiles/doubao-checkin/`（`run_daily.py` 包装 + `doubaowork_daily.py` + `cookie.txt` + `ledger.json`）；Windows 计划任务 `DoubaoDailyCheckin`：每天 08:00 + 每次登录触发（错过开机自动补跑），日志 `checkin.log`，截图 `screenshots/`。
-- 结果面板：脚本从签到接口响应里取 `reward_amount` / `continuous_days`，当天记录写入 `ledger.json` 并发布到仓库 `status/doubao_daily.json`，随后触发 `monitor.yml` 刷新型面板；每天只保留最近 30 天。
+- 结果面板：脚本从签到接口响应里取 `reward_amount` / `continuous_days`，当天记录写入 `ledger.json` 并发布到仓库 `status/doubao_daily.json`，随后触发 `monitor.yml` 刷新型面板；只保留最近 3 天（今天 / 昨天 / 前天），前第三天及更早自动清理，不长期保存。
 - Cookie 过期（数周）：浏览器登录 doubao.com → F12 复制整行 Cookie（含 `sessionid`）覆盖 `cookie.txt` 即可。
 - 脚本改动（同步在 `doubaowork/doubaowork_daily.py`）：`DOUBAOWORK_BROWSER_CHANNEL=msedge` 复用系统 Edge（无需下载 Chromium）；首屏轮询等待（页面 SSR 需 10 秒以上才有内容）；点击后重载复核。
 - 活动 1 月 15 日下线后脚本会返回 unknown（找不到签到按钮），届时停用计划任务即可。
@@ -102,7 +102,7 @@
   | none | - | - | 不处理 | no_spark |
 
 - 技术实现：云端用 Playwright headless Chromium + `runtime/douyin/storage_state.json` 还原登录态；本机扫码用系统 Edge（`channel=msedge`，有头，`profile/` 持久目录）；只操作 `https://www.douyin.com/chat` 网页版私信；虚拟滚动扫描全部会话；打开「灰火」会话读 `div[data-message-server-id]` 消息行，按气泡左右半区判发送者、按时间标签判是否今日；发送以「输入框清空」确认；每天每人最多一条；发送前实时判断是否在 23:25~23:59 窗口内。
-- 数据面板：主面板第 5 张卡「抖音火花」（今日已续 / 自动补发 / 火花总数；名单按状态分组折叠：已续上 / 等对方回 / 已补发 / 重燃中（橙色点，名字后标「重燃中 2/3」）/ 已断·当天断火（红点，昨天还亮/灰、今天 0 点刚断的）/ 发送失败，重燃中与已断组默认展开；每项标「名字 + 重燃进度或火花天数 + 我✓/对方✓」；0 点后展示「昨日统计 <日期>」；断火/失败只给一行摘要；卡片底部有「火花列表 ↗」入口）；完整列表是独立页 `docs/douyin.html`：顶部 7 个 KPI（含重燃中 / 已断·当天）、昨日或当日火花名单按分组折叠、最近 30 天记录（点击切换查看）；离线有内嵌快照，在线自动拉取最新 `status/douyin_streak.json`。
+- 数据面板：主面板第 5 张卡「抖音火花」（今日已续 / 自动补发 / 火花总数；名单按状态分组折叠：已续上 / 等对方回 / 已补发 / 重燃中（橙色点，名字后标「重燃中 2/3」）/ 已断·当天断火（红点，昨天还亮/灰、今天 0 点刚断的）/ 发送失败，重燃中与已断组默认展开；每项标「名字 + 重燃进度或火花天数 + 我✓/对方✓」；0 点后展示「昨日统计 <日期>」；断火/失败只给一行摘要；卡片底部有「火花列表 ↗」入口）；完整列表是独立页 `docs/douyin.html`：顶部 7 个 KPI（含重燃中 / 已断·当天）、今日 / 昨日 / 前天切换按钮（也支持 `douyin.html?date=YYYY-MM-DD`）+ 当日火花名单按分组折叠、最近 3 天记录（点击切换查看）；离线有内嵌快照，在线自动拉取最新 `status/douyin_streak.json`。主面板顶部也有「昨日数据」按钮（每张卡片「查看昨日 ›」同入口）：展开面板一次看各平台昨天 0 点统计结果（状态、摘要、昨日指标，抖音含昨日分组完整名单）。
 - 分组口径：「重燃中」= 断火后带重燃进度 x/y，或昨天已断仍在重燃/无历史可查；「已断（当天断火）」= 记录日对比前一天记录，昨天还亮或灰、今天 0 点刚断的（当天再发也救不回）；「重燃中」项按进度 x 从高到低排。
 - 登录失效：面板显示「登录失效：需要重新扫码登录（双击 登录抖音.vbs）」，双击 `D:/programfiles/douyin-spark/登录抖音.vbs` 重新扫码即可（登录态自动上传，无需手动改 Secret）。
 - 补发文案（固定）：`模块检测到未续火花，已自动发送本消息续火花，祝您生活愉快！`（本机 `config.json` 与脚本默认模板、云端 `scripts/douyin_spark.py` 默认模板一致）。
@@ -126,9 +126,11 @@
   - 豆包本机任务在 08:00 运行后主动发布 `status/doubao_daily.json` 并触发一次 monitor 刷新；
   - 抖音云端工作流 `douyin.yml` 在 23:15 跑完后提交 `status/douyin_streak.json` 并触发一次 monitor 刷新；monitor 采集后由 `scripts/embed_snapshots.py` 把 `status/status.json` 与 `status/douyin_streak.json` 快照内嵌进 `docs/index.html` 与 `docs/douyin.html`。
 - 数据模型（v2，按「天」看结果）：
-  - 每个平台一张卡：**今日状态**（今日成功 / 部分失败 / 今日失败 / 待运行）、**昨日对比**（昨日成功 / 昨日失败 / 较昨日恢复 / 较昨日变差 / 首次记录）、**今日获得 + 当前余额**（每卡 3 个关键指标）、任务检查项、失败明细（红色块单独列出）、近 7 天结果条；
+  - 每个平台一张卡：**今日状态**（今日成功 / 部分失败 / 今日失败 / 待运行）、**昨日对比**（昨日成功 / 昨日失败 / 较昨日恢复 / 较昨日变差 / 首次记录，右侧「查看昨日 ›」直达昨日详情）、**今日获得 + 当前余额**（每卡 3 个关键指标）、任务检查项、失败明细（红色块单独列出）、**近 3 天结果条**（更早的数据已自动清理）；
   - 顶部 4 个汇总块：今日成功数、今日异常数、今日待运行数、昨日成功数；所有失败 / 部分失败 / 凭据 7 天内到期会汇总到顶部提示条并附处理办法；
-  - `status/daily_history.json` 保存最近 14 天每日结果，次日自动与昨天对比；每天 00:00 后到 08:00 前显示「今日待运行 · 昨日…」。
+  - **昨日数据入口**：顶部「昨日数据 · MM-DD」按钮或每张卡片的「查看昨日 ›」→ 展开面板显示各平台昨天详细结果（`status.json` 各平台 `yesterday.detail`：状态 / 摘要 / 昨日指标 / 失败明细；抖音含昨日分组完整名单）；昨日无记录会提示「历史数据只保留最近 3 天」。
+  - **数据保留 3 天**：历史只保留最近 3 天（今天 / 昨天 / 前天），前第三天及更早自动清理，不长期保存——`status/daily_history.json`（monitor 每次采集时清理，只显示近 3 天）、`status/douyin_streak.json`（`douyin_publish.py` / 本机登录发布按日期窗口清理）、`status/doubao_daily.json`（本机豆包脚本清理 3 天）；`status/status.json` 每次重写只含当天与昨日详情；`status/douyin_state.json` 仅作检测账本（识别断火 / 改名 / 天数骤降），不属面板展示数据。
+  - `status/daily_history.json` 只保存最近 3 天每日结果，次日自动与昨天对比；每天 00:00 后到 08:00 前显示「今日待运行 · 昨日…」。
 - 布局：卡片网格自适应（宽屏一行 4 张、中屏 3 张、窄屏 1 张），每卡指标一行 3 个；已去掉凭据进度条、历史运行列表、长备注等无用信息。
 - 豆包卡片数据来自本机发布的 `status/doubao_daily.json`（错误时可在 `D:/programfiles/doubao-checkin/checkin.log` 查原因）；抖音卡片与 `docs/douyin.html` 数据来自 `status/douyin_streak.json`（云端运行日志看 GitHub Actions `douyin.yml`；本机登录日志 `D:/programfiles/douyin-spark/checkin.log`）。
 

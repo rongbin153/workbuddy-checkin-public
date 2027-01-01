@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """云端（GitHub Actions）发布抖音火花结果：
-读取 douyin_spark.py 输出的 last_result.json → 生成当天记录 → 合并进 status/douyin_streak.json（保留 30 天）
+读取 douyin_spark.py 输出的 last_result.json → 生成当天记录 → 合并进 status/douyin_streak.json
+（只保留最近 3 天：今天 / 昨天 / 前天，前第三天及更早自动清理，不长期保存）
 并写入 GITHUB_STEP_SUMMARY。文件由 workflow 后续 git commit 提交，不在这里调 GitHub API。
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import sys
 import time
 from pathlib import Path
 
-KEEP_DAYS = 30
+KEEP_DAYS = 3
 FAIL_RESULTS = ("send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send")
 
 
@@ -102,6 +104,28 @@ def build_record(date: str, res: dict) -> dict:
     }
 
 
+def _keep_dates(days: dict, ref_date: str) -> list:
+    """只保留最近 KEEP_DAYS 天（相对 ref_date 的今天 / 昨天 / 前天），更早的自动清理。"""
+    valid = [d for d in days.keys() if isinstance(d, str)]
+    try:
+        ref = max([datetime.date.fromisoformat(ref_date)] +
+                  [datetime.date.fromisoformat(d) for d in valid if _is_date(d)])
+    except ValueError:
+        ref = None
+    if ref is None:
+        return sorted(valid)[-KEEP_DAYS:]
+    cutoff = (ref - datetime.timedelta(days=KEEP_DAYS - 1)).isoformat()
+    return sorted(d for d in valid if d >= cutoff)
+
+
+def _is_date(s: str) -> bool:
+    try:
+        datetime.date.fromisoformat(s)
+        return True
+    except ValueError:
+        return False
+
+
 def merge_publish(out_path: Path, record: dict) -> dict:
     doc = {}
     if out_path.is_file():
@@ -111,10 +135,11 @@ def merge_publish(out_path: Path, record: dict) -> dict:
             doc = {}
     days = doc.get("days") if isinstance(doc.get("days"), dict) else {}
     days[record["date"]] = record
-    keep = sorted(days.keys())[-KEEP_DAYS:]
+    keep = _keep_dates(days, record["date"])
     payload = {
         "version": 1,
         "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "keep_days": KEEP_DAYS,
         "days": {d: days[d] for d in keep},
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)
