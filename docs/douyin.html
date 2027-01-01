@@ -306,6 +306,18 @@
     }
     return "other";
   }
+  function dySummaryOf(buckets){
+    buckets = buckets || {};
+    function n(k){ return (buckets[k] || []).length; }
+    var parts = [];
+    if (n("ok")) parts.push("已续 " + n("ok"));
+    if (n("sent")) parts.push("我新发 " + n("sent"));
+    if (n("wait")) parts.push("等对方 " + n("wait"));
+    if (n("relight")) parts.push("重燃中 " + n("relight"));
+    if (n("broken")) parts.push("当天断火 " + n("broken"));
+    if (n("fail")) parts.push("发送失败 " + n("fail"));
+    return parts.join(" · ");
+  }
   function bucketFriends(rec){
     var buckets = {};
     if (!rec) return buckets;
@@ -350,7 +362,7 @@
               '</div></div>';
     } else if (rec.status === "ok"){
       html += '<div class="issue ok"><span class="i-ic">✓</span><div><b>' +
-              (rec.dry_run ? "演练结果（只检测未发送）" : "今日火花已处理完成") + '</b>' + esc(rec.summary || "") + '</div></div>';
+              (rec.dry_run ? "演练结果（只检测未发送）" : "今日火花已处理完成") + '</b>' + esc(dySummaryOf(bucketFriends(rec)) || rec.summary || "") + '</div></div>';
     }
     box.innerHTML = html;
   }
@@ -426,7 +438,7 @@
     var todayStr = dNow.getFullYear() + "-" + ("0" + (dNow.getMonth() + 1)).slice(-2) + "-" + ("0" + dNow.getDate()).slice(-2);
     var isLatest = rec.date === latestDay();
     title.textContent = (rec.date === todayStr ? "今日火花列表 · " : (isLatest ? "昨日统计 · " : "火花列表 · ")) + rec.date + (rec.dry_run ? "（演练）" : "");
-    sub.textContent = "运行时间 " + (rec.date || "") + " " + (rec.at || "") + " · " + (rec.summary || "");
+    sub.textContent = "运行时间 " + (rec.date || "") + " " + (rec.at || "") + " · " + (dySummaryOf(bucketFriends(rec)) || rec.summary || "");
     badge.innerHTML = '<span class="res ' + (rec.state === "ok" ? "good" : (rec.state === "warn" ? "warn" : (rec.state === "fail" ? "bad" : "warn"))) + '">' +
       esc(rec.state === "ok" ? "成功" : (rec.state === "warn" ? "部分需关注" : (rec.state === "fail" ? "失败" : "记录"))) + '</span>';
 
@@ -501,7 +513,7 @@
           '<span>当天断 <b>' + esc((buckets.broken || []).length) + '</b></span>' +
           (c.failed ? '<span>失败 <b>' + esc(c.failed) + '</b></span>' : '') +
         '</div>' +
-        '<div class="h-sum">' + esc(r.summary || r.error || "") + '</div>' +
+        '<div class="h-sum">' + esc(dySummaryOf(buckets) || r.summary || r.error || "") + '</div>' +
         '</div>';
     }).join("");
     Array.prototype.forEach.call(box.querySelectorAll(".hrow"), function(el){

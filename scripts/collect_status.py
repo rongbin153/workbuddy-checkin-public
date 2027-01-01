@@ -808,6 +808,27 @@ def build_douyin_groups(friends: list, prev_friends: list | None = None) -> list
     return out
 
 
+def _douyin_groups_summary(groups: list) -> str:
+    """按分组重算摘要，例如「已续 23 · 重燃中 4」（旧文案「已断 4」不再使用）。"""
+    by = {str(g.get("key") or ""): int(g.get("count") or 0) for g in (groups or []) if isinstance(g, dict)}
+    parts = []
+    if by.get("ok"):
+        parts.append("已续 %d" % by["ok"])
+    if by.get("sent"):
+        parts.append("我新发 %d" % by["sent"])
+    if by.get("wait"):
+        parts.append("等对方 %d" % by["wait"])
+    if by.get("relight"):
+        parts.append("重燃中 %d" % by["relight"])
+    if by.get("broken"):
+        parts.append("当天断火 %d" % by["broken"])
+    if by.get("fail"):
+        parts.append("发送失败 %d" % by["fail"])
+    if by.get("other"):
+        parts.append("其他 %d" % by["other"])
+    return " · ".join(parts)
+
+
 def _douyin_prev_friends(dy_days: dict, date_str: str) -> list:
     """取 date_str 之前最近一条记录的好友列表（用于判断当天断火）。"""
     earlier = [d for d in (dy_days or {}).keys()
@@ -834,7 +855,7 @@ def build_douyin(today: str, dy_days: dict) -> dict:
                 _douyin_prev_friends(dy_days, pdate),
             )
             out["groups_date"] = pdate
-            out["groups_summary"] = str(prev.get("summary") or "")
+            out["groups_summary"] = _douyin_groups_summary(out["groups"]) or str(prev.get("summary") or "")
             out["groups_state"] = douyin_state(prev)
             return out
         return empty_daily(today, "今日待运行（计划 23:30 发送）")
@@ -883,6 +904,7 @@ def build_douyin(today: str, dy_days: dict) -> dict:
     return {
         "date": today, "ok": state == "ok", "state": state, "summary": str(rec.get("summary") or ""),
         "rewards": rewards, "balances": [], "checks": checks, "failures": failures[:4], "groups": groups,
+        "groups_date": today, "groups_summary": _douyin_groups_summary(groups),
         "run_time": str(rec.get("at") or ""), "duration_s": None, "run_url": None,
     }
 
@@ -1079,7 +1101,11 @@ def main() -> int:
         if pid == "douyin":
             rec = dy_days.get(date)
             if isinstance(rec, dict):
-                return {"state": douyin_state(rec), "summary": str(rec.get("summary") or "")}
+                gs = build_douyin_groups(
+                    rec.get("friends") if isinstance(rec.get("friends"), list) else [],
+                    _douyin_prev_friends(dy_days, date),
+                )
+                return {"state": douyin_state(rec), "summary": _douyin_groups_summary(gs) or str(rec.get("summary") or "")}
         rec = (hist_days.get(date) or {}).get(pid)
         if isinstance(rec, dict):
             st = norm_state(rec)
