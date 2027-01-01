@@ -562,13 +562,17 @@ def main() -> int:
     seen_checks = set()
     for it in ne_seg.get("items", []):
         label = it.split("：", 1)[1].split("：", 1)[0] if "：" in it else it
-        if "云贝流水" in it or label in ("红心VIP单曲", "成长值"):
+        if "云贝流水" in it or label in ("红心VIP单曲", "成长值") or label.startswith("浏览任务["):
             continue
         detail = it.split("：", 1)[1] if "：" in it else it
         if (label, detail) in seen_checks:
             continue
         seen_checks.add((label, detail))
-        if "成功" in it or "已领过" in it or "抽奖" in it:
+        if any(k in it for k in ("失败", "未成功", "没有可用")):
+            state = "warn"
+        elif "未完成" in it:
+            state = "info"
+        elif any(k in it for k in ("成功", "已领过", "抽奖", "已领取", "已上报", "已完成", "已触发")):
             state = "ok"
         else:
             state = "info"

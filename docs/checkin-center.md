@@ -30,7 +30,7 @@
 - `BILIBILI_COIN_MAX=0`：关闭投币（不消耗硬币）
 - `BILIBILI_MEDAL_LIGHT=0`：关闭粉丝牌点亮
 
-其余可选项：`BILIBILI_SHARE=0` 关闭 B站视频分享；`NETEASE_YUNBEI_EXTRA=0` 关闭网易云云贝增强任务（预约/宝箱/连签抽奖等）；`NETEASE_VIP_TASK=0` 关闭网易云会员成长值日常任务（红心 3 首会员单曲），`NETEASE_VIP_LIKE_CANCEL=0` 关闭「到账后自动取消临时红心」（默认开启）。
+其余可选项：`BILIBILI_SHARE=0` 关闭 B站视频分享；`NETEASE_YUNBEI_EXTRA=0` 关闭网易云云贝增强任务（预约/宝箱/连签抽奖等）；`NETEASE_VIP_TASK=0` 关闭网易云会员成长值日常任务（红心 3 首会员单曲），`NETEASE_VIP_LIKE_CANCEL=0` 关闭「到账后自动取消临时红心」（默认开启）；`NETEASE_VIP_EXTRA=0` 关闭成长值补充任务（福利券/分享单曲/浏览活动页，默认开启）。
 
 ### 红心任务闭环（`红心3首会员单曲`，+3 成长值/天）
 
@@ -51,7 +51,21 @@
    - 没有负流水 → 正常继续下一天。
 6. **歌单用尽兜底**：31 首用完后，按「最早用过」的顺序复用旧歌（复用是否能重新计入由次日进度验证，进度到不了 3/3 会在面板告警）。
 
-其余日常任务（开机启动图 / 福利券 / 小红书关注 / AI 调音大师 / 站外分享 / 云贝导流）均需 App 端操作，无法通过接口自动完成。
+### 成长值补充任务（2027-01-01 云端实测）
+
+`vip_growth_extra()` 在红心任务之后执行，读取 `/vip/tasks/v1` 的任务列表，对未完成任务自动处理：
+
+| 任务 | 分值 | 周期 | 自动化方式 | 实测 |
+| --- | --- | --- | --- | --- |
+| 福利券（免费领福利） | +2 | 每周 | eapi `/vipnewcenter/app/benefitcenter/benefits/category/list`（category=1291816）→ `/vipcenter/benefits/get` 领未领免费券，并上报一次浏览 | ✅ 完成并到账 |
+| 分享单曲到站外 | +2 | 每周 | eapi `/music/song/share/trigger`（songId=会员雷达歌单第一首，channel=wxsession，失败退 copylink），并上报一次浏览 | ✅ 完成并到账 |
+| 云贝互相导流（浏览云贝中心） | +2 | 每周 | weapi `/weapi/middle/page/view/report`：viewStart → 模拟停留 15 秒 → viewEnd（pageCode 由 jumpUrl 的 component/route 推导） | ✅ 完成并到账 |
+| 查看 AI 调音大师 | +2 | 每周 | 同上浏览上报（pageCode `music_vip_sound_effect_detail` 等） | ❌ 未计入 |
+| 设置开机启动图 | +3 | 每周 | 同上浏览上报 | ❌ 未计入（App 端 `startup.set` 原生设置） |
+| 关注网易云会员 / 装扮bot 小红书 | 各 +2 | 长期 | 同上浏览上报 | ❌ 未计入（需真实关注） |
+| 每日听 3 首 VIP 歌曲 | +3 | 每日 | 已试：播放地址+拉流+等满时长 + eapi trialsong listen / refill listen / scrobble v1 / 旧 scrobble | ❌ 未计入（需客户端真实播放） |
+
+以上任务变为 `missionStatus=100` 后，由 `vip_reward()` 的 `/vip/growthpoint/getall` 统一入账（2027-01-01 实测到账 +6：领取福利券 +2、浏览活动页面 +2、任务获取 +2，成长值 373→379）。
 
 ## 维护
 

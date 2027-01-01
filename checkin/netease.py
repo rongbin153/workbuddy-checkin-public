@@ -921,24 +921,29 @@ class NeteaseAccount:
             print("  [账号%d] 成长值任务：未取到任务列表，跳过补充任务" % self.index, flush=True)
             return
         pending = [r for r in rows if r["status"] != 100 and r["action"] != VIP_LIKE_ACTION]
-        if not pending:
+        if pending:
+            self._vip_benefit_task(rows)
+            self._vip_share_task(rows)
+            for note in self._vip_view_tasks(rows):
+                self.notes.append(note)
+            # 等服务器结算后再核对任务状态
+            time.sleep(20)
+        else:
             print("  [账号%d] 成长值任务：补充任务已全部完成" % self.index, flush=True)
-            return
-        self._vip_benefit_task(rows)
-        self._vip_share_task(rows)
-        for note in self._vip_view_tasks(rows):
-            self.notes.append(note)
-        # 等服务器结算后核对哪些任务已完成（未完成的如实写进 notes，供面板展示）
-        time.sleep(20)
         latest = {int(r["mission_id"]): r for r in self._vip_extra_rows() if r.get("mission_id")}
         done, left = [], []
-        for row in pending:
+        for row in rows:
+            if row["action"] == VIP_LIKE_ACTION:
+                continue
             cur = latest.get(int(row["mission_id"] or 0)) or row
             (done if cur["status"] == 100 else left).append(str(cur["name"]))
+        parts = []
         if done:
-            self.notes.append("成长值任务：已完成 %s（待领取）" % "、".join(done))
+            parts.append("已完成 %s" % "、".join(done))
         if left:
-            self.notes.append("成长值任务：仍未完成 %s（需 App 端或人工）" % "、".join(left))
+            parts.append("未完成 %s（接口方式暂不可自动完成）" % "、".join(left))
+        if parts:
+            self.notes.append("成长值任务：" + "；".join(parts))
 
     def vip_reward(self) -> None:
         """一键领取会员成长值/等级任务奖励；没有可领项时静默跳过（红心任务的取消除外）。"""
