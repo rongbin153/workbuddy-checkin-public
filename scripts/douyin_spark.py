@@ -1049,7 +1049,8 @@ def _result_from_rows(rows: list[dict], today: datetime.date, state: dict, cfg: 
         pinned_force = bool(cfg.get("pinned_force")) and bool(row.get("isPinned"))
         if pinned_force and spark == "none":
             spark, days = "dim", days
-        rp = parse_relight_progress(" ".join([str(row.get("sparkText") or ""), str(row.get("rowText") or "")]))
+        # 只有断火（broken）才会进入「重燃中 x/y」；亮/灰火花的 x/y 文案不是重燃进度，忽略
+        rp = parse_relight_progress(" ".join([str(row.get("sparkText") or ""), str(row.get("rowText") or "")])) if spark == "broken" else None
         item = {
             "name": name, "spark": spark, "days": days,
             "relight_done": rp[0] if rp else 0, "relight_need": rp[1] if rp else 0,
@@ -1140,6 +1141,14 @@ def _update_state(state: dict, today: str, items: list[dict], sent_names: list[s
         for d in list(sent_map.keys()):
             if d < cutoff:
                 sent_map.pop(d, None)
+    except Exception:
+        pass
+    # 清理 14 天没再出现的旧名字（改备注/删除好友/彻底不续的旧记录），避免账本越长越大
+    try:
+        cutoff_d = (now_local().date() - datetime.timedelta(days=14)).isoformat()
+        for n in list(fr.keys()):
+            if str((fr.get(n) or {}).get("last_date") or "") < cutoff_d:
+                fr.pop(n, None)
     except Exception:
         pass
 
@@ -1254,7 +1263,7 @@ def run_browser_job(cfg: dict, args, log=print) -> dict:
                 ana = analyze_messages(snap, today)
                 it["snap_ok"] = bool(snap.get("ok"))
                 it["has_labels"] = ana.get("has_labels")
-                if not it.get("relight_need"):
+                if it["spark"] == "broken" and not it.get("relight_need"):
                     rp = parse_relight_hints(snap.get("relightHints") or [])
                     if rp:
                         it["relight_done"], it["relight_need"] = rp[0], rp[1]
@@ -1272,7 +1281,7 @@ def run_browser_job(cfg: dict, args, log=print) -> dict:
                     it["detail"] = it["reason"] + "（" + "，".join(extra) + "）"
                 else:
                     it["detail"] = it["reason"] + "（未解析到今日消息时间）"
-            if it.get("relight_need"):
+            if it["spark"] == "broken" and it.get("relight_need"):
                 prog = "重燃中 %d/%d" % (int(it.get("relight_done") or 0), int(it.get("relight_need") or 0))
                 if prog not in (it.get("detail") or ""):
                     it["detail"] = ((it.get("detail") or "") + " · " + prog).strip(" ·")

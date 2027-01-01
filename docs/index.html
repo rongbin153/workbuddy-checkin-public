@@ -334,8 +334,8 @@
         '<span class="g-count">' + esc(g.count) + ' 人</span></summary>' +
         '<div class="dylist">';
       (g.items || []).forEach(function(it){
-        var isRel = g.key === "relight" || !!it.relight;
-        var relTxt = it.relight ? ("重燃中 " + it.relight) : (isRel ? "重燃中" : "");
+        var isRel = g.key === "relight";
+        var relTxt = isRel ? (it.relight ? ("重燃中 " + it.relight) : "重燃中") : "";
         var relHtml = relTxt ? '<span class="rl">' + esc(relTxt) + '</span>' : "";
         var dayTxt = it.days ? (it.days + '天') : (isRel ? '' : '—');
         var note = it.note ? '<span class="note">' + esc(it.note) + '</span>' : '';

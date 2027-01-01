@@ -788,7 +788,7 @@ def build_douyin_groups(friends: list, prev_friends: list | None = None) -> list
             "peer": peer,
             "note": _douyin_note(f, key),
             "sent": str(f.get("sent_text") or ""),
-            "relight": _douyin_relight(f),
+            "relight": _douyin_relight(f) if key == "relight" else "",
         })
     out = []
     for key, label in DY_GROUPS:

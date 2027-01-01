@@ -60,6 +60,16 @@ jobs:
           print("登录态已写入 runtime/douyin/storage_state.json")
           PY
 
+      - name: 还原检测账本（status/douyin_state.json）
+        run: |
+          mkdir -p runtime/douyin
+          if [ -f status/douyin_state.json ]; then
+            cp status/douyin_state.json runtime/douyin/state.json
+            echo "已还原检测账本（上次运行记录）"
+          else
+            echo "暂无历史账本，本次作为首次记录"
+          fi
+
       - name: 等待发送窗口（北京时间 23:30）
         if: ${{ github.event.inputs.dry_run != 'true' && github.event.inputs.force != 'true' }}
         run: |
@@ -117,12 +127,19 @@ jobs:
         run: |
           python scripts/douyin_publish.py --result runtime/douyin/last_result.json --out status/douyin_streak.json
 
+      - name: 保存检测账本（供次日判断标识消失 / 改名）
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          if [ -f runtime/douyin/state.json ]; then
+            cp runtime/douyin/state.json status/douyin_state.json
+          fi
+
       - name: 提交状态文件
         if: ${{ github.event.inputs.dry_run != 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add status/douyin_streak.json
+          git add status/douyin_streak.json status/douyin_state.json
           if git diff --cached --quiet; then
             echo "状态无变化"
           else
