@@ -1,0 +1,72 @@
+name: 签到状态监控（数据面板）
+
+on:
+  schedule:
+    # UTC 00:25 = 北京时间 08:25：08:00 签到与 08:15 WorkBuddy 跑完后尽快出当天结果
+    - cron: '25 0 * * *'
+    # UTC 16:00 = 北京时间次日 00:00：0 点整统计昨天的抖音火花并刷新数据面板
+    - cron: '0 16 * * *'
+    # UTC 奇数点 :20 = 北京时间奇数点 :20（共 12 轮/天，09:20 起每 2 小时刷新）
+    - cron: '20 1,3,5,7,9,11,13,15,17,19,21,23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+concurrency:
+  group: checkin-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Collect status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/collect_status.py --repo "${{ github.repository }}" --out status/status.json --history status/daily_history.json
+
+      - name: Embed snapshots into docs pages
+        run: python scripts/embed_snapshots.py
+
+      - name: Commit status snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add status/status.json status/daily_history.json docs/index.html docs/douyin.html
+          if git diff --cached --quiet; then
+            echo "status unchanged"
+          else
+            git commit -m "chore: 更新签到状态快照 [skip ci]"
+            git pull --rebase --autostash origin main || true
+            git push
+          fi
+
+      - name: Summary
+        run: |
+          python - <<'PY'
+          import json
+          d = json.load(open('status/status.json', encoding='utf-8'))
+          s = d['summary']
+          print('更新于', d['generated_at'])
+          print('今日：成功 %d / 异常 %d / 待运行 %d（共 %d）｜昨日成功 %d' % (
+              s['today_ok'], s['today_issue'], s['today_pending'], s['total'], s['yesterday_ok']))
+          for p in d['platforms']:
+              t = p.get('today') or {}
+              c = p.get('compare') or {}
+              print('- %s: %s | %s | %s' % (p['name'], p.get('today_text'), t.get('summary', '—'), c.get('text', '')))
+          for a in d['alerts']:
+              print('  [%s] %s' % (a['level'], a['title']))
+          PY
