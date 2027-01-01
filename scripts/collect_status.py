@@ -80,6 +80,19 @@ PLATFORMS = [
         "credential_note": "浏览器登录 doubao.com 复制整行 Cookie（含 sessionid）覆盖 D:/programfiles/doubao-checkin/cookie.txt。",
         "fix": "查看本机日志 D:/programfiles/doubao-checkin/checkin.log；Cookie 失效时浏览器登录 doubao.com 复制整行 Cookie 覆盖 D:/programfiles/doubao-checkin/cookie.txt。",
     },
+    {
+        "id": "douyin",
+        "name": "抖音火花",
+        "emoji": "\U0001f525",
+        "subtitle": "23:30 自动检测 · 续火花（本机定时）",
+        "workflow_file": "",
+        "schedule_text": "每天 23:30（本机计划任务）",
+        "schedule_points": [(23, 30)],
+        "credential_name": "",
+        "credential_ttl": 0,
+        "credential_note": "抖音网页版登录态保存在 D:/programfiles/douyin-spark/profile（runtime/cookies.json 备份）；失效后双击 D:/programfiles/douyin-spark/login.bat 重新扫码。",
+        "fix": "查看本机日志 D:/programfiles/douyin-spark/checkin.log；登录失效时双击 D:/programfiles/douyin-spark/login.bat 重新扫码；页面改版时先跑 login.bat 再跑 --inspect 校准选择器。",
+    },
 ]
 
 STATE_LABEL = {"ok": "成功", "warn": "部分失败", "fail": "失败", "pending": "待运行", None: "无记录"}
@@ -636,6 +649,80 @@ def build_doubao(today: str, db_days: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# 抖音火花（本机 23:30 定时，结果由 D:/programfiles/douyin-spark/run_daily.py 发布）
+# ---------------------------------------------------------------------------
+
+DY_RESULT_TEXT = {
+    "done": "已续上",
+    "waiting_peer": "我已发·等对方",
+    "sent": "自动补发成功",
+    "sent_risk": "已补发·对方未发",
+    "broken": "已断（当天无法续回）",
+    "relight_sent": "已断·已发重燃",
+    "send_failed": "发送失败",
+    "open_failed": "打开会话失败",
+    "skipped_window": "未发送（时间窗外）",
+    "skipped_max": "未发送（超上限）",
+    "dry_send": "演练·未发送",
+    "dry_relight_send": "演练·未发送",
+    "no_spark": "无火花",
+}
+
+
+def douyin_state(rec: dict) -> str:
+    st = rec.get("state")
+    if st in ("ok", "warn", "fail"):
+        return st
+    return "ok" if rec.get("ok") else "fail"
+
+
+def build_douyin(today: str, dy_days: dict) -> dict:
+    rec = dy_days.get(today)
+    if not isinstance(rec, dict):
+        return empty_daily(today, "今日待运行（计划 23:30）")
+    state = douyin_state(rec)
+    counts = rec.get("counts") if isinstance(rec.get("counts"), dict) else {}
+    friends = rec.get("friends") if isinstance(rec.get("friends"), list) else []
+    rewards = []
+    if counts or friends:
+        rewards.append({"label": "今日已续", "value": str(counts.get("kept", 0)), "unit": "人", "tone": "good"})
+        rewards.append({"label": "自动补发", "value": str(counts.get("sent", 0)), "unit": "条", "tone": "primary"})
+        rewards.append({"label": "火花总数", "value": str(counts.get("tracked", len(friends))), "unit": "个", "tone": "normal"})
+    checks = []
+    for f in friends[:12]:
+        res = str(f.get("result") or "")
+        flags = []
+        if f.get("me_today") is True:
+            flags.append("我✓")
+        elif f.get("me_today") is False:
+            flags.append("我✗")
+        if f.get("peer_today") is True:
+            flags.append("对方✓")
+        elif f.get("peer_today") is False:
+            flags.append("对方✗")
+        detail = "火花 %s 天 · %s%s" % (
+            f.get("days") or 0, DY_RESULT_TEXT.get(res, res or "—"),
+            (" · " + " ".join(flags)) if flags else "",
+        )
+        good = res in ("done", "waiting_peer", "sent", "relight_sent")
+        checks.append({"label": str(f.get("name") or ""), "state": "ok" if good else "warn", "detail": detail})
+    if len(friends) > 12:
+        checks.append({"label": "其余 %d 人" % (len(friends) - 12), "state": "info", "detail": "为保持卡片紧凑已省略显示"})
+    if not checks:
+        checks.append({
+            "label": "火花检测",
+            "state": "ok" if state == "ok" else "warn",
+            "detail": str(rec.get("summary") or ("登录失效" if state == "fail" else "")),
+        })
+    failures = [str(x) for x in (rec.get("issues") or [])][:8]
+    return {
+        "date": today, "ok": state == "ok", "state": state, "summary": str(rec.get("summary") or ""),
+        "rewards": rewards, "balances": [], "checks": checks, "failures": failures,
+        "run_time": str(rec.get("at") or ""), "duration_s": None, "run_url": None,
+    }
+
+
+# ---------------------------------------------------------------------------
 # 昨日对比 / 历史
 # ---------------------------------------------------------------------------
 
@@ -691,6 +778,8 @@ def main() -> int:
     vip_state = load_json_file(os.path.join(ROOT, "status", "vip_task.json"), {})
     db_doc = load_json_file(os.path.join(ROOT, "status", "doubao_daily.json"), {})
     db_days = db_doc.get("days") if isinstance(db_doc.get("days"), dict) else {}
+    dy_doc = load_json_file(os.path.join(ROOT, "status", "douyin_streak.json"), {})
+    dy_days = dy_doc.get("days") if isinstance(dy_doc.get("days"), dict) else {}
     history = load_json_file(args.history, {"version": 1, "days": {}})
     hist_days = history.get("days") if isinstance(history.get("days"), dict) else {}
     hist_days = {k: v for k, v in hist_days.items() if isinstance(v, dict)}
@@ -777,12 +866,14 @@ def main() -> int:
 
     hub_state = build_platforms_today()
     db_daily = build_doubao(today, db_days)
+    dy_daily = build_douyin(today, dy_days)
 
     daily_map = {
         "workbuddy": (wb_daily, wb_meta),
         "netease": hub_state["netease"],
         "bilibili": hub_state["bilibili"],
         "doubao": (db_daily, None),
+        "douyin": (dy_daily, None),
     }
 
     # 5) 写入今日结果到历史（待运行不覆盖）
@@ -812,6 +903,10 @@ def main() -> int:
             rec = db_days.get(date)
             if isinstance(rec, dict):
                 return {"state": doubao_state(rec), "summary": doubao_summary(rec)}
+        if pid == "douyin":
+            rec = dy_days.get(date)
+            if isinstance(rec, dict):
+                return {"state": douyin_state(rec), "summary": str(rec.get("summary") or "")}
         rec = (hist_days.get(date) or {}).get(pid)
         if isinstance(rec, dict):
             st = norm_state(rec)
@@ -871,14 +966,14 @@ def main() -> int:
         if t_state == "fail":
             p_alerts.append({
                 "level": "danger",
-                "title": "今日签到失败",
+                "title": "今日自动续火失败" if pid == "douyin" else "今日签到失败",
                 "detail": "；".join(daily["failures"]) or daily["summary"],
                 "fix": fix, "run_url": run_url,
             })
         elif t_state == "warn":
             p_alerts.append({
                 "level": "warn",
-                "title": "今日部分失败",
+                "title": "火花已断 / 需关注" if pid == "douyin" else "今日部分失败",
                 "detail": "；".join(daily["failures"]) or daily["summary"],
                 "fix": fix, "run_url": run_url,
             })
@@ -904,6 +999,9 @@ def main() -> int:
         if pid == "doubao":
             log_url = None
             footer = "本机计划任务 08:00 · 日志 checkin.log"
+        elif pid == "douyin":
+            log_url = None
+            footer = "本机计划任务 23:30 · 日志 checkin.log"
         else:
             log_url = (run_info or {}).get("url") or run_url
             if run_info:

@@ -1,22 +1,30 @@
 {
   "schema": 2,
-  "generated_at": "2027-01-01 23:02:43",
-  "generated_at_iso": "2027-01-01T23:02:43.763652+08:00",
+  "generated_at": "2027-01-01 23:02:28",
+  "generated_at_iso": "2027-01-01T23:02:28.285760+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "today": "2027-01-01",
   "yesterday": "2026-12-31",
   "summary": {
-    "total": 4,
+    "total": 5,
     "today_ok": 3,
-    "today_issue": 1,
+    "today_issue": 2,
     "today_pending": 0,
     "yesterday_ok": 0,
     "yesterday_issue": 0,
-    "alerts_danger": 0,
+    "alerts_danger": 1,
     "alerts_warn": 1
   },
   "alerts": [
+    {
+      "level": "danger",
+      "title": "今日自动续火失败",
+      "detail": "未登录（页面为扫码登录弹层）",
+      "fix": "查看本机日志 D:/programfiles/douyin-spark/checkin.log；登录失效时双击 D:/programfiles/douyin-spark/login.bat 重新扫码；页面改版时先跑 login.bat 再跑 --inspect 校准选择器。",
+      "run_url": null,
+      "platform": "抖音火花"
+    },
     {
       "level": "warn",
       "title": "今日部分失败",
@@ -536,6 +544,117 @@
       "wf_url": null,
       "log_url": null,
       "footer": "本机计划任务 08:00 · 日志 checkin.log"
+    },
+    {
+      "id": "douyin",
+      "name": "抖音火花",
+      "emoji": "🔥",
+      "subtitle": "23:30 自动检测 · 续火花（本机定时）",
+      "today_state": "fail",
+      "today_text": "今日失败",
+      "today": {
+        "date": "2027-01-01",
+        "ok": false,
+        "state": "fail",
+        "summary": "登录失效：需要重新扫码登录（双击 login.bat）",
+        "rewards": [],
+        "balances": [],
+        "checks": [
+          {
+            "label": "火花检测",
+            "state": "warn",
+            "detail": "登录失效：需要重新扫码登录（双击 login.bat）"
+          }
+        ],
+        "failures": [
+          "未登录（页面为扫码登录弹层）"
+        ],
+        "run_time": "23:02",
+        "duration_s": null,
+        "run_url": null
+      },
+      "yesterday": {
+        "date": "2026-12-31",
+        "state": null,
+        "label": "无记录",
+        "summary": ""
+      },
+      "compare": {
+        "state": "first",
+        "text": "首次记录 · 明天起自动与昨日对比"
+      },
+      "schedule_text": "每天 23:30（本机计划任务）",
+      "next_run_at": "2027-01-01 23:30:00",
+      "days": [
+        {
+          "date": "2026-12-26",
+          "short": "12-26",
+          "state": "none",
+          "label": "无记录",
+          "is_today": false,
+          "future": false
+        },
+        {
+          "date": "2026-12-27",
+          "short": "12-27",
+          "state": "none",
+          "label": "无记录",
+          "is_today": false,
+          "future": false
+        },
+        {
+          "date": "2026-12-28",
+          "short": "12-28",
+          "state": "none",
+          "label": "无记录",
+          "is_today": false,
+          "future": false
+        },
+        {
+          "date": "2026-12-29",
+          "short": "12-29",
+          "state": "none",
+          "label": "无记录",
+          "is_today": false,
+          "future": false
+        },
+        {
+          "date": "2026-12-30",
+          "short": "12-30",
+          "state": "none",
+          "label": "无记录",
+          "is_today": false,
+          "future": false
+        },
+        {
+          "date": "2026-12-31",
+          "short": "12-31",
+          "state": "none",
+          "label": "无记录",
+          "is_today": false,
+          "future": false
+        },
+        {
+          "date": "2027-01-01",
+          "short": "01-01",
+          "state": "fail",
+          "label": "失败",
+          "is_today": true,
+          "future": false
+        }
+      ],
+      "alerts": [
+        {
+          "level": "danger",
+          "title": "今日自动续火失败",
+          "detail": "未登录（页面为扫码登录弹层）",
+          "fix": "查看本机日志 D:/programfiles/douyin-spark/checkin.log；登录失效时双击 D:/programfiles/douyin-spark/login.bat 重新扫码；页面改版时先跑 login.bat 再跑 --inspect 校准选择器。",
+          "run_url": null
+        }
+      ],
+      "wf_url": null,
+      "log_url": null,
+      "footer": "本机计划任务 23:30 · 日志 checkin.log"
     }
   ]
 }
