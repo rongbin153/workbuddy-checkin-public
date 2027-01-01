@@ -1934,6 +1934,7 @@ def browser_checkin(
     os.makedirs(shots, exist_ok=True)
     shot = os.path.join(shots, "checkin-%s-%d.png" % (re.sub(r"[^\w.-]", "_", account.name), int(_time.time())))
     outcome: Dict[str, Any] = {"status": "unknown", "message": "", "screenshot": shot}
+    checkin_payload: Dict[str, Any] = {}
     budget_s = max(30.0, timeout_ms / 1000.0)
 
     with sync_playwright() as pw:
@@ -1962,6 +1963,21 @@ def browser_checkin(
                     "name": name, "value": value, "domain": ".doubao.com", "path": "/",
                 }])
             page = context.new_page()
+
+            # 捕获签到接口返回（/alice/ug/campaign/landing/checkin），拿到 +额度 与连签天数
+            def _capture_checkin(resp: Any) -> None:
+                try:
+                    if "landing/checkin" not in resp.url or resp.request.method != "POST":
+                        return
+                    data = resp.json()
+                    for cand in (data, data.get("data") if isinstance(data, dict) else None):
+                        if isinstance(cand, dict) and ("checked_in" in cand or "reward_amount" in cand):
+                            checkin_payload.update(cand)
+                            break
+                except Exception:
+                    pass
+
+            page.on("response", _capture_checkin)
 
             # 导航 + 分桶退避（5/15/30s）：导航是只读操作，重试安全
             opened = False
@@ -2056,6 +2072,14 @@ def browser_checkin(
                     pass
                 outcome.update(status="clicked", message="已点击「%s」，结果待确认" % clicked)
         finally:
+            if checkin_payload:
+                if checkin_payload.get("reward_amount") is not None:
+                    outcome["reward"] = checkin_payload.get("reward_amount")
+                if checkin_payload.get("continuous_days") is not None:
+                    outcome["streak"] = checkin_payload.get("continuous_days")
+                if checkin_payload.get("checked_in") and outcome.get("status") in ("clicked", "unknown"):
+                    outcome["status"] = "claimed"
+                    outcome["message"] = "签到接口已确认（+%s 额度）" % outcome.get("reward", "?")
             try:
                 page.screenshot(path=shot, full_page=True)  # type: ignore[possibly-undefined]
             except Exception:
@@ -2099,6 +2123,7 @@ def main() -> int:
     action = "query" if args.query else "claim"
 
     if getattr(args, "browser", False) and action == "claim":
+        results: List[Dict[str, Any]] = []
         for index, account in enumerate(accounts, 1):
             log("")
             log("[%d/%d] %s · 浏览器模式" % (index, len(accounts), account.name))
@@ -2106,15 +2131,33 @@ def main() -> int:
                 outcome = browser_checkin(account, headless=not getattr(args, "browser_headful", False))
                 log("   %s: %s" % (outcome["status"], outcome["message"]))
                 log("   截图: %s" % outcome["screenshot"])
+                if outcome.get("reward") is not None:
+                    log("   🎁 奖励额度: %s（连签 %s 天）" % (outcome.get("reward"), outcome.get("streak")))
                 lines.append("%s: %s" % (account.name, outcome["message"]))
+                results.append({
+                    "account": account.name,
+                    "status": outcome.get("status"),
+                    "message": outcome.get("message"),
+                    "reward": outcome.get("reward"),
+                    "streak": outcome.get("streak"),
+                    "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                })
                 if outcome["status"] not in ("claimed", "already", "clicked"):
                     failed += 1
             except Exception as exc:
                 log("   ❌ %s" % exc)
                 lines.append("%s: 失败 %s" % (account.name, exc))
+                results.append({"account": account.name, "status": "error", "message": str(exc)[:200]})
                 failed += 1
         log("")
         log("\n".join(lines))
+        result_path = os.environ.get("DOUBAOWORK_RESULT_JSON", "").strip()
+        if result_path:
+            try:
+                with open(result_path, "w", encoding="utf-8") as fh:
+                    json.dump({"results": results, "at": time.strftime("%Y-%m-%d %H:%M:%S")}, fh, ensure_ascii=False)
+            except Exception as exc:
+                log("结果写入失败: %s" % exc)
         return 0 if failed == 0 else 1
     for index, account in enumerate(accounts, 1):
         client: Optional[DoubaoClient] = None

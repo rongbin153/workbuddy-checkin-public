@@ -125,8 +125,15 @@ class BiliAccount:
         self.sub_key = str(wbi.get("sub_url", "")).rsplit("/", 1)[-1].split(".")[0]
         spi = self.api("GET", SPI)
         self.buvid3 = str((spi.get("data") or {}).get("b_3", ""))
+        level_info = info.get("level_info") or {}
+        exp = int(level_info.get("current_exp") or 0)
+        coins = info.get("money")
         print(
-            "  [账号%d] 登录成功 mid=%s 大会员=%s" % (self.index, self.mid, "是" if self.vip else "否"),
+            "  [账号%d] 登录成功 mid=%s 大会员=%s 等级=%d 当前经验=%d 硬币=%s"
+            % (
+                self.index, self.mid, "是" if self.vip else "否", self.level, exp,
+                ("%g" % float(coins)) if coins is not None else "—",
+            ),
             flush=True,
         )
         return True

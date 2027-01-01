@@ -7,9 +7,9 @@
 | 工作流文件 | 名称 | 平台 | 调度（UTC） | 北京时间 |
 | --- | --- | --- | --- | --- |
 | `.github/workflows/checkin.yml` | WorkBuddy 每日自动签到与成长中心 | WorkBuddy 积分 + 小小熊旅游 | `15 0,4,8,12,16 * * *` | 00:15 / 08:15 / 12:15 / 16:15 / 20:15 |
-| `.github/workflows/checkinhub.yml` | CheckinHub 每日签到（网易云 / B站） | 网易云音乐（乐签 + 会员成长任务 + 云贝签到/任务，已关闭听歌打卡、免费听、小众听歌）、B站（大会员签到 + 经验任务，已关闭投币与粉丝牌点亮） | `0 4 * * *` | 12:00 |
-| 本机计划任务 `DoubaoDailyCheckin`（`D:/programfiles/doubao-checkin/run_daily.py`） | 豆包每日签到（豆包工作 / 天天领额度） | 豆包每日签到 +200 额度（Playwright 驱动系统 Edge 无头 + 网页 Cookie 点「立即签到」） | 本机 | 每天 09:30 + 登录补跑 |
-| `.github/workflows/doubaowork.yml` | 豆包每日签到（备用，已由本机计划任务取代） | 豆包每日签到（云端出口/签名限制，保留但不再依赖） | `10 16 * * *` | 00:10 |
+| `.github/workflows/checkinhub.yml` | CheckinHub 每日签到（网易云 / B站） | 网易云音乐（乐签 + 会员成长任务 + 云贝签到/任务，已关闭听歌打卡、免费听、小众听歌）、B站（大会员签到 + 经验任务，已关闭投币与粉丝牌点亮） | `0 0 * * *` | 08:00 |
+| 本机计划任务 `DoubaoDailyCheckin`（`D:/programfiles/doubao-checkin/run_daily.py`） | 豆包每日签到（豆包工作 / 天天领额度） | 豆包每日签到 +200 额度（Playwright 驱动系统 Edge 无头 + 网页 Cookie 点「立即签到」，结果发布到 `status/doubao_daily.json`） | 本机 | 每天 08:00 + 登录补跑 |
+| `.github/workflows/doubaowork.yml` | 豆包每日签到（备用，已由本机计划任务取代） | 豆包每日签到（云端出口/签名限制，保留但不再依赖） | `0 0 * * *` | 08:00 |
 
 ## Secrets 清单
 
@@ -42,7 +42,7 @@
 - 3/3 后任务 `missionStatus=100`，必须再调一次 `POST /vip/growthpoint/getall` 才会把 +3 记入成长值流水（`红心会员单曲 会员任务`）。
 - **领取到账后再取消临时红心，进度与成长值不回退、不扣回**（已实测取消 2 首、观察 5 分钟以上，成长值 373 稳定）。
 
-每天 12:00 自动流程：
+每天 08:00 自动流程（2027-01-01 起由 12:00 调整为 08:00，结果当天可在面板查看）：
 1. **红心**：从任务歌单（会员雷达 8402996200，共 31 首）挑 3 首未在红心、且未被历史用过的歌（`used` 记录使用日期），记录到 `today.ids`。
 2. **等进度**：轮询任务进度（每 15 秒，最长 180 秒）直到 3/3。
 3. **领取并核验**：调 `getall` → 查成长值流水是否出现当天的「红心会员单曲 +3」→ 核验通过才标记 `claimed`。
@@ -74,7 +74,8 @@
 - 活动页只认官方电脑客户端：UA 需带 `SamanthaDoubao` 子串（脚本用 `SamanthaDoubaoWork/2.39.12`），否则提示「仅支持在豆包电脑版参与」。
 - 实测（2027-01-01）：网页 Cookie + 客户端 UA，Playwright 驱动系统 Edge 无头打开活动页 → 点「立即签到」→ `POST /alice/ug/campaign/landing/checkin` 返回 `{"checked_in":true,"reward_amount":200,"continuous_days":1,"idempotent":false}` → 到账 +200 额度（累计获得额度 2400 点）。
 - 幂等判据：签到后重开页面 → 「每日签到」卡片在而「立即签到」按钮消失（页面无「已签到」字样）；脚本点击后会重载页面复核一次。
-- 部署：`D:/programfiles/doubao-checkin/`（`run_daily.py` 包装 + `doubaowork_daily.py` + `cookie.txt`）；Windows 计划任务 `DoubaoDailyCheckin`：每天 09:30 + 每次登录触发（错过开机自动补跑），日志 `checkin.log`，截图 `screenshots/`。
+- 部署：`D:/programfiles/doubao-checkin/`（`run_daily.py` 包装 + `doubaowork_daily.py` + `cookie.txt` + `ledger.json`）；Windows 计划任务 `DoubaoDailyCheckin`：每天 08:00 + 每次登录触发（错过开机自动补跑），日志 `checkin.log`，截图 `screenshots/`。
+- 结果面板：脚本从签到接口响应里取 `reward_amount` / `continuous_days`，当天记录写入 `ledger.json` 并发布到仓库 `status/doubao_daily.json`，随后触发 `monitor.yml` 刷新型面板；每天只保留最近 30 天。
 - Cookie 过期（数周）：浏览器登录 doubao.com → F12 复制整行 Cookie（含 `sessionid`）覆盖 `cookie.txt` 即可。
 - 脚本改动（同步在 `doubaowork/doubaowork_daily.py`）：`DOUBAOWORK_BROWSER_CHANNEL=msedge` 复用系统 Edge（无需下载 Chromium）；首屏轮询等待（页面 SSR 需 10 秒以上才有内容）；点击后重载复核。
 - 活动 1 月 15 日下线后脚本会返回 unknown（找不到签到按钮），届时停用计划任务即可。
@@ -89,10 +90,16 @@
 ## 监控面板（数据面板）
 
 - 在线版（GitHub Pages，手机也能看）：https://rongbin153.github.io/workbuddy-checkin-public/
-- 本地版：`dashboard/index.html`（双击用浏览器打开；内嵌离线快照，打开时自动从 GitHub 拉取最新 `status/status.json`）
-- 数据链路：`.github/workflows/monitor.yml` 每 2 小时（北京时间偶数整点）运行 `scripts/collect_status.py`，解析各平台最近一次成功运行的日志并生成 `status/status.json` 后自动提交回仓库；面板读取该文件渲染。
-- 面板内容：每个平台最近运行 / 下次预计 / 指标（WorkBuddy 积分余额、网易云云贝、B站经验等）/ 检查项 / 待人工活动 / 凭据有效期进度条 / 最近 8 次运行历史；最近一次失败、超过 24 小时无成功记录、凭据剩余不足 7 天时在顶部用红色或黄色提示并附「解决办法」。
-- 豆包卡片显示「本机定时」：已改为本机计划任务签到（见上），面板展示 2027-01-01 实测结果与日志路径；活动 1 月 15 日下线。
+- 本地版：`workbuddy-checkin-public/docs/index.html`（内嵌离线快照，打开时自动从 GitHub 拉取最新 `status/status.json`）
+- 数据链路：
+  - `.github/workflows/monitor.yml` 每 2 小时刷新（北京时间奇数点 20 分，09:20 能覆盖 08:00 签到与 08:15 WorkBuddy）；运行 `scripts/collect_status.py` 生成 `status/status.json` 与 `status/daily_history.json` 并自动提交回仓库；
+  - 豆包本机任务在 08:00 运行后主动发布 `status/doubao_daily.json` 并触发一次 monitor 刷新。
+- 数据模型（v2，按「天」看结果）：
+  - 每个平台一张卡：**今日状态**（今日成功 / 部分失败 / 今日失败 / 待运行）、**昨日对比**（昨日成功 / 昨日失败 / 较昨日恢复 / 较昨日变差 / 首次记录）、**今日获得 + 当前余额**（每卡 3 个关键指标）、任务检查项、失败明细（红色块单独列出）、近 7 天结果条；
+  - 顶部 4 个汇总块：今日成功数、今日异常数、今日待运行数、昨日成功数；所有失败 / 部分失败 / 凭据 7 天内到期会汇总到顶部提示条并附处理办法；
+  - `status/daily_history.json` 保存最近 14 天每日结果，次日自动与昨天对比；每天 00:00 后到 08:00 前显示「今日待运行 · 昨日…」。
+- 布局：卡片网格自适应（宽屏一行 4 张、中屏 3 张、窄屏 1 张），每卡指标一行 3 个；已去掉凭据进度条、历史运行列表、长备注等无用信息。
+- 豆包卡片数据来自本机发布的 `status/doubao_daily.json`（错误时可在 `D:/programfiles/doubao-checkin/checkin.log` 查原因）。
 
 ## 来源与许可
 

@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""汇总各平台签到状态，生成数据面板使用的 status.json。
+"""汇总各平台每日签到结果，生成数据面板使用的 status.json 与每日历史。
 
-只读取 GitHub Actions 的运行记录与日志摘要，不输出任何凭据内容；
-凭据健康度只使用 Secrets 的「更新时间」做天数推算。
+模型（v2，按「天」看结果）：
+- 每个平台：今日结果（成功/部分失败/失败/待运行）、今日获得、当前余额、关键任务检查项、失败明细；
+- 自动和昨天对比（昨日成功 / 昨日失败 / 相比昨日恢复或变差 / 首日无记录）；
+- 每天的结果写入 status/daily_history.json，供次日对比与近 7 天走势展示；
+- 只输出面板需要的信息，不输出任何凭据内容。
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime
 import io
 import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -20,6 +25,7 @@ import zipfile
 API = "https://api.github.com"
 BJ = datetime.timezone(datetime.timedelta(hours=8))
 TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\s?")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PLATFORMS = [
     {
@@ -28,35 +34,38 @@ PLATFORMS = [
         "emoji": "\u26a1",
         "subtitle": "积分签到 + 小小熊成长中心",
         "workflow_file": "checkin.yml",
-        "schedule_text": "每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15（北京时间）",
+        "schedule_text": "每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15",
         "schedule_points": [(0, 15), (8, 15), (12, 15), (16, 15), (20, 15)],
         "credential_name": "WB_REFRESH_TOKEN",
         "credential_ttl": 60,
         "credential_note": "WorkBuddy 长效令牌（约 60 天有效）。重新登录后在本机重跑 scripts/sync_token_to_github.py 即可续期。",
+        "fix": "打开最近运行日志查看报错；常见为长效令牌过期，重新登录后在本机重跑 scripts/sync_token_to_github.py。",
     },
     {
         "id": "netease",
         "name": "网易云音乐",
         "emoji": "\U0001f3b5",
-        "subtitle": "黑胶乐签 · 成长任务 · 云贝签到 · 云贝任务",
+        "subtitle": "黑胶乐签 · 成长值任务 · 云贝",
         "workflow_file": "checkinhub.yml",
-        "schedule_text": "每天 12:00（北京时间）",
-        "schedule_points": [(12, 0)],
+        "schedule_text": "每天 08:00",
+        "schedule_points": [(8, 0)],
         "credential_name": "NETEASE_ACCOUNTS",
         "credential_ttl": 30,
         "credential_note": "网易云 MUSIC_U Cookie。失效后重新登录网页版复制整行 Cookie，写入 Secret 即可。",
+        "fix": "打开运行日志查看失败项；Cookie 失效时重新登录网页版复制整行 Cookie 更新 Secret NETEASE_ACCOUNTS。",
     },
     {
         "id": "bilibili",
         "name": "B站",
         "emoji": "\U0001f4fa",
-        "subtitle": "每日经验 · 观看/分享 · 银瓜子换硬币",
+        "subtitle": "每日经验 · 观看 / 分享",
         "workflow_file": "checkinhub.yml",
-        "schedule_text": "每天 12:00（北京时间）",
-        "schedule_points": [(12, 0)],
+        "schedule_text": "每天 08:00",
+        "schedule_points": [(8, 0)],
         "credential_name": "BILIBILI_ACCOUNTS",
         "credential_ttl": 30,
         "credential_note": "B站 SESSDATA Cookie。失效后重新登录复制整行 Cookie，写入 Secret 即可。",
+        "fix": "打开运行日志查看失败项；Cookie 失效时重新登录复制整行 Cookie 更新 Secret BILIBILI_ACCOUNTS。",
     },
     {
         "id": "doubao",
@@ -64,94 +73,32 @@ PLATFORMS = [
         "emoji": "\U0001f4ac",
         "subtitle": "每日签到领额度（本机定时）",
         "workflow_file": "doubaowork.yml",
-        "schedule_text": "每天 09:30 + 登录补跑（本机计划任务 DoubaoDailyCheckin）",
-        "schedule_points": [(9, 30)],
-        "credential_name": "D:/programfiles/doubao-checkin/cookie.txt",
+        "schedule_text": "每天 08:00（本机计划任务）",
+        "schedule_points": [(8, 0)],
+        "credential_name": "",
         "credential_ttl": 30,
-        "credential_note": "豆包网页 Cookie（本机文件 cookie.txt，含 sessionid/sessionid_ss）。过期后浏览器重新登录 doubao.com 复制整行覆盖。",
+        "credential_note": "浏览器登录 doubao.com 复制整行 Cookie（含 sessionid）覆盖 D:/programfiles/doubao-checkin/cookie.txt。",
+        "fix": "查看本机日志 D:/programfiles/doubao-checkin/checkin.log；Cookie 失效时浏览器登录 doubao.com 复制整行 Cookie 覆盖 D:/programfiles/doubao-checkin/cookie.txt。",
     },
 ]
 
+STATE_LABEL = {"ok": "成功", "warn": "部分失败", "fail": "失败", "pending": "待运行", None: "无记录"}
+TODAY_TEXT = {"ok": "今日成功", "warn": "部分失败", "fail": "今日失败", "pending": "待运行"}
+TASK_SHORT = {
+    "福利券": "福利券",
+    "查看AI调音大师": "AI调音大师",
+    "分享单曲到站外": "分享单曲",
+    "云贝互相导流任务": "云贝导流",
+    "设置开机启动图": "开机启动图",
+    "关注网易云会员小红书账号": "小红书·会员",
+    "关注装扮bot小红书账号": "小红书·装扮bot",
+    "每日听3首VIP歌曲": "听3首VIP歌",
+}
 
-def load_vip_state() -> dict:
-    """读取网易云黑胶红心任务闭环状态（status/vip_task.json，由 checkinhub 工作流自动提交）。"""
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "status", "vip_task.json")
-    try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
 
-
-def vip_task_report(vip_state: dict, run_url: str | None) -> tuple[list, list, list]:
-    """把红心任务闭环状态转成面板用的指标 / 检查项 / 告警。"""
-    metrics: list = []
-    checks: list = []
-    alerts: list = []
-    if not vip_state:
-        return metrics, checks, alerts
-    lc = vip_state.get("last_check") if isinstance(vip_state.get("last_check"), dict) else {}
-    today = vip_state.get("today") if isinstance(vip_state.get("today"), dict) else None
-    watch = vip_state.get("watch") if isinstance(vip_state.get("watch"), dict) else None
-    history = vip_state.get("history") if isinstance(vip_state.get("history"), list) else []
-    notes = []
-    for entry in reversed(history):
-        if isinstance(entry, dict) and entry.get("notes"):
-            notes = entry["notes"]
-            break
-    if lc.get("growth") is not None:
-        metrics.append({"label": "黑胶成长值", "value": "%s" % lc["growth"], "unit": "", "tone": "primary"})
-    if lc.get("today_score") is not None:
-        metrics.append({"label": "今日成长值", "value": "+%s" % lc["today_score"], "unit": "", "tone": "good"})
-
-    red_state, red_detail = "info", "今日暂无记录"
-    if isinstance(today, dict) and today.get("date"):
-        n = len(today.get("ids") or [])
-        if today.get("claimed"):
-            red_state = "ok"
-            cc = len(today.get("canceled") or [])
-            red_detail = "%s：红心 %d 首 → 领取 +3 → 已取消临时红心 %d 首%s" % (
-                today.get("date"), n, cc,
-                "（%s 复核是否扣回）" % watch.get("check_on") if watch else "")
-        else:
-            red_detail = "%s：已红心 %d 首，等待进度 3/3 与领取核验" % (today.get("date"), n)
-            if watch:
-                red_detail = "已取消临时红心，%s 复核是否扣回" % watch.get("check_on")
-    warn_keys = ("尚未到账", "未核验到", "被扣回 -", "保留红心，稍后重试", "红心失败", "没有可用的新歌")
-    ok_keys = ("已核验到账", "已领取并核验", "未被扣回", "已取消临时红心", "已红心")
-    warn_note = next((n for n in reversed(notes) if any(k in str(n) for k in warn_keys)), None)
-    ok_note = next((n for n in reversed(notes) if any(k in str(n) for k in ok_keys)), None)
-    if warn_note:
-        red_state, red_detail = "warn", str(warn_note)
-    elif ok_note and red_state != "ok":
-        red_state, red_detail = "ok", str(ok_note)
-    elif ok_note and red_state == "ok" and not (isinstance(today, dict) and today.get("claimed")):
-        red_detail = str(ok_note)
-    checks.append({"label": "红心任务", "state": red_state, "detail": red_detail})
-    cancel_on = vip_state.get("cancel_enabled", True)
-    checks.append({
-        "label": "红心策略", "state": "ok" if cancel_on else "warn",
-        "detail": "红心 3 首 → 服务端进度 3/3 → 一键领取并核验 +3 到账 → 取消临时红心（次日复核不扣回；历史用过的歌不复用）"
-        if cancel_on else "已停止自动取消：复核发现扣回时保留红心",
-    })
-    for note in notes:
-        if any(k in str(note) for k in ("尚未到账", "未核验到")):
-            alerts.append({
-                "level": "warn", "title": "红心任务 +3 成长值尚未核验到账",
-                "detail": str(note),
-                "fix": "每天 12:00 会自动重试：探针实测需进度 3/3 后再调一次一键领取才会记入成长值；若下个整点仍未到账，请到网易云 App 会员中心确认该任务状态。",
-                "run_url": run_url,
-            })
-        if "被扣回 -" in str(note) and "已停止" in str(note):
-            alerts.append({
-                "level": "warn", "title": "取消红心后成长值被扣回",
-                "detail": str(note),
-                "fix": "已自动恢复红心并停用取消策略；之后会保留红心，不再自动取消。",
-                "run_url": run_url,
-            })
-    return metrics, checks, alerts
-
+# ---------------------------------------------------------------------------
+# 基础工具
+# ---------------------------------------------------------------------------
 
 def now_bj() -> datetime.datetime:
     return datetime.datetime.now(BJ)
@@ -165,12 +112,32 @@ def parse_iso(s: str) -> datetime.datetime:
     return datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
 
 
-def api(token: str, path: str, raw: bool = False, accept: str = "application/vnd.github+json"):
+def bj_date(created_at: str) -> str:
+    return parse_iso(created_at).astimezone(BJ).strftime("%Y-%m-%d")
+
+
+def bj_time(created_at: str) -> str:
+    return parse_iso(created_at).astimezone(BJ).strftime("%H:%M")
+
+
+def next_run(points, now: datetime.datetime) -> str:
+    best = None
+    for h, m in points:
+        for day in (0, 1):
+            cand = (now + datetime.timedelta(days=day)).replace(hour=h, minute=m, second=0, microsecond=0)
+            if cand > now:
+                if best is None or cand < best:
+                    best = cand
+                break
+    return iso_bj(best) if best else ""
+
+
+def api(token: str, path: str, raw: bool = False):
     req = urllib.request.Request(
         API + path,
         headers={
             "Authorization": "Bearer " + token,
-            "Accept": accept,
+            "Accept": "application/vnd.github+json",
             "User-Agent": "checkin-monitor",
             "X-GitHub-Api-Version": "2022-11-28",
         },
@@ -183,33 +150,68 @@ def api(token: str, path: str, raw: bool = False, accept: str = "application/vnd
     return body if raw else json.loads(body)
 
 
-def next_run(points, now: datetime.datetime) -> str:
-    best = None
-    for h, m in points:
-        for day in (0, 1):
-            cand = (now + datetime.timedelta(days=day)).replace(
-                hour=h, minute=m, second=0, microsecond=0
-            )
-            if cand > now:
-                if best is None or cand < best:
-                    best = cand
-                break
-    return iso_bj(best) if best else ""
-
-
 def strip_ts(text: str) -> str:
     return "\n".join(TS_RE.sub("", line) for line in text.splitlines())
 
 
-def download_log_text(token: str, repo: str, run_id: int) -> str:
-    blob = api(token, "/repos/%s/actions/runs/%s/logs" % (repo, run_id), raw=True)
+def download_log_text(token: str, repo: str, run_id: int, cache: dict) -> str:
+    if run_id in cache:
+        return cache[run_id]
+    blob = b""
+    last_exc = None
+    for attempt in range(3):
+        try:
+            blob = api(token, "/repos/%s/actions/runs/%s/logs" % (repo, run_id), raw=True)
+            last_exc = None
+            break
+        except Exception as exc:  # 网络抖动/超时：重试
+            last_exc = exc
+            time.sleep(2 + attempt * 3)
+    if last_exc is not None:
+        raise last_exc
     zf = zipfile.ZipFile(io.BytesIO(blob))
     parts = []
     for name in sorted(zf.namelist()):
         if name.endswith("/system.txt") or name == "system.txt":
             continue
         parts.append(zf.read(name).decode("utf-8", "replace"))
-    return strip_ts("\n".join(parts))
+    text = strip_ts("\n".join(parts))
+    cache[run_id] = text
+    return text
+
+
+def load_json_file(path: str, default):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data
+    except (OSError, ValueError):
+        return default
+
+
+def fmt_num(v) -> str:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    if abs(f - round(f)) < 0.005:
+        return str(int(round(f)))
+    return ("%.2f" % f).rstrip("0").rstrip(".")
+
+
+def run_meta(r: dict) -> dict:
+    created = parse_iso(r["created_at"])
+    updated = parse_iso(r["updated_at"])
+    started = parse_iso(r.get("run_started_at") or r["created_at"])
+    return {
+        "id": r["id"],
+        "conclusion": r.get("conclusion"),
+        "status": r.get("status"),
+        "date": created.astimezone(BJ).strftime("%Y-%m-%d"),
+        "time": created.astimezone(BJ).strftime("%H:%M"),
+        "duration_s": int((updated - started).total_seconds()),
+        "url": r.get("html_url"),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -219,69 +221,73 @@ def download_log_text(token: str, repo: str, run_id: int) -> str:
 def parse_workbuddy(log: str) -> dict:
     def last(pat, cast=str, default=None, flags=0):
         found = re.findall(pat, log, flags)
-        return cast(found[-1]) if found else default
+        if not found:
+            return default
+        try:
+            return cast(found[-1])
+        except Exception:
+            return default
 
     pending = re.findall(r'"title":\s*"([^"]+)",\s*"reward_credit":\s*(\d+)', log)
+    raw_report = last(r'"report":\s*"((?:[^"\\]|\\.)*)"')
+    report = raw_report or ""
+    if report:
+        try:
+            report = json.loads('"' + report + '"')
+        except Exception:
+            pass
     return {
         "check_only": "CHECK_ONLY_OK" in log,
         "ok": last(r'"ok":\s*(true|false)') == "true",
         "result": last(r'"result":\s*"([A-Z_]+)"'),
-        "credits_gained": last(r'"credits_gained":\s*(-?\d+)', int),
-        "remaining_credits": last(r'"remaining_credits":\s*(-?\d+)', int),
+        "credits_gained": last(r'"credits_gained":\s*(-?\d+)', int, 0),
+        "remaining_credits": last(r'"remaining_credits":\s*(-?\d+(?:\.\d+)?)', float),
         "total_credits": last(r'"total_credits":\s*(-?\d+)', int),
         "streak_days": last(r'"streak_days":\s*(-?\d+)', int),
         "needs_attention": last(r'"needs_attention":\s*(true|false)') == "true",
-        "report": last(r'"report":\s*"((?:[^"\\]|\\.)*)"'),
+        "report": report,
         "pending": [{"title": t, "reward": int(r)} for t, r in pending],
     }
 
 
 def parse_hub(log: str) -> dict:
-    out = {
+    out: dict = {
         "bilibili": {"success": 0, "fail": 0, "skipped": False, "items": []},
         "netease": {"success": 0, "fail": 0, "skipped": False, "items": []},
+        "present": {"bilibili": False, "netease": False},
         "mid": None,
         "vip": None,
-        "nick": None,
-        "yunbei_lottery": 0,
-        "lottery_day": None,
-        "reserve_tomorrow": 0,
+        "bili_account": {},
         "yunbei_today": 0,
         "account_failed": False,
     }
     section = None
     for raw_line in log.splitlines():
         line = raw_line.strip()
-        m = re.match(
-            r"^(bilibili|netease|tieba|workbuddy)\s+(跳过|成功\s*(\d+)\s*/\s*失败\s*(\d+))$",
-            line,
-        )
+        m = re.match(r"^(bilibili|netease)\s+(跳过|成功\s*(\d+)\s*/\s*失败\s*(\d+))$", line)
         if m:
             section = m.group(1)
-            if section in out and isinstance(out[section], dict):
-                if "跳过" in line:
-                    out[section]["skipped"] = True
-                else:
-                    out[section]["success"] = int(m.group(3))
-                    out[section]["fail"] = int(m.group(4))
+            out["present"][section] = True
+            if "跳过" in line:
+                out[section]["skipped"] = True
+            else:
+                out[section]["success"] = int(m.group(3))
+                out[section]["fail"] = int(m.group(4))
             continue
         if line.startswith("- 账号") and section in ("bilibili", "netease"):
             out[section]["items"].append(line[2:])
-    m = re.search(r"登录成功\s+mid=(\d+)\s+大会员=(是|否)", log)
+    m = re.search(
+        r"登录成功\s+mid=(\d+)\s+大会员=(是|否)(?:\s+等级=(\d+)\s+当前经验=(\d+)\s+硬币=([\d.]+))?",
+        log,
+    )
     if m:
         out["mid"], out["vip"] = m.group(1), m.group(2)
-    m = re.search(r"昵称：(\S+)", log)
-    if m:
-        out["nick"] = m.group(1)
-    m = re.search(r"连签抽奖：到账 \+(\d+) 云贝", log)
-    if m:
-        out["yunbei_lottery"] = int(m.group(1))
-    m = re.search(r"连签抽奖：\+\d+ 云贝（第 (\d+) 天档）", log)
-    if m:
-        out["lottery_day"] = int(m.group(1))
-    m = re.search(r"预约领云贝：已预约（明日 \+(\d+)）", log)
-    if m:
-        out["reserve_tomorrow"] = int(m.group(1))
+        if m.group(3):
+            out["bili_account"] = {
+                "level": int(m.group(3)),
+                "exp": int(m.group(4)),
+                "coins": m.group(5),
+            }
     m = re.search(r"云贝流水：今日 \+(\d+) 云贝", log)
     if m:
         out["yunbei_today"] = int(m.group(1))
@@ -290,412 +296,673 @@ def parse_hub(log: str) -> dict:
     return out
 
 
+def item_map(items: list) -> dict:
+    """把「账号1：标签：内容」转成 {标签: 内容}，重复标签保留最后一条。"""
+    out: dict = {}
+    for it in items:
+        parts = str(it).split("：", 2)
+        if len(parts) >= 3:
+            out[parts[1]] = parts[2]
+        elif len(parts) == 2:
+            out[parts[0]] = parts[1]
+    return out
+
+
 # ---------------------------------------------------------------------------
-# 平台状态组装
+# 各平台「今日结果」构造
 # ---------------------------------------------------------------------------
 
-def cred_state(updated_at: str | None, ttl_days: int | None, note: str, name: str, now: datetime.datetime) -> dict:
-    cred = {"label": name, "updated_at": updated_at, "ttl_days": ttl_days, "note": note}
-    if updated_at and ttl_days:
-        try:
-            age = (now - parse_iso(updated_at)).total_seconds() / 86400.0
-            remain = ttl_days - age
-            cred["age_days"] = round(age, 1)
-            cred["remain_days"] = round(remain, 1)
-            cred["percent_used"] = max(0, min(100, round(age / ttl_days * 100)))
-        except Exception:
-            pass
-    return cred
+def empty_daily(date: str, summary: str) -> dict:
+    return {
+        "date": date, "ok": None, "state": "pending", "summary": summary,
+        "rewards": [], "balances": [], "checks": [], "failures": [],
+        "run_time": "", "duration_s": None, "run_url": None,
+    }
 
 
-def build_alerts(platform_id: str, name: str, status: str, last_run: dict, cred: dict,
-                 extra: list, now: datetime.datetime) -> list:
-    alerts = list(extra)
-    if last_run:
-        concl = last_run.get("conclusion")
-        if concl == "failure":
-            alerts.append({
-                "level": "danger",
-                "title": "%s 最近一次运行失败" % name,
-                "detail": "运行 #%s 执行结果为 failure，通常是 Cookie/令牌失效、接口改版或脚本报错。" % last_run["id"],
-                "fix": "点开运行日志查看报错行，把日志发给 WorkBuddy，我会定位原因并给你修复步骤。",
-                "run_url": last_run.get("url"),
-            })
-        elif concl not in ("success", None):
-            alerts.append({
-                "level": "warn",
-                "title": "%s 最近一次运行未完成（%s）" % (name, concl),
-                "detail": "可能是被取消或被跳过，也可能是 GitHub 调度延迟。",
-                "fix": "在 GitHub Actions 页面手动重新触发一次确认。",
-                "run_url": last_run.get("url"),
-            })
-    if last_run and last_run.get("conclusion") == "success" and now - last_run["_created"] > datetime.timedelta(hours=26):
-        hours = int((now - last_run["_created"]).total_seconds() // 3600)
-        alerts.append({
-            "level": "warn",
-            "title": "%s 已 %d 小时没有成功运行记录" % (name, hours),
-            "detail": "定时任务可能被 GitHub 暂停（仓库 60 天无提交会自动暂停）或调度被跳过。",
-            "fix": "打开 Actions 页面确认工作流状态；若是 paused 请启用，或让 WorkBuddy 帮你触发一次。",
-            "run_url": last_run.get("url"),
-        })
-    remain = cred.get("remain_days")
-    if remain is not None:
-        if remain <= 0:
-            alerts.append({
-                "level": "danger",
-                "title": "%s 凭据已超过建议有效期" % name,
-                "detail": "%s 上次更新于 %s，距今 %.0f 天（建议 %s 天内续期）。" % (
-                    cred.get("label"), (cred.get("updated_at") or "")[:10], cred.get("age_days") or 0,
-                    cred.get("ttl_days")),
-                "fix": cred.get("note", ""),
-            })
-        elif remain <= 7:
-            alerts.append({
-                "level": "warn",
-                "title": "%s 凭据即将到期（剩余约 %.0f 天）" % (name, remain),
-                "detail": "%s 上次更新于 %s。" % (cred.get("label"), (cred.get("updated_at") or "")[:10]),
-                "fix": cred.get("note", ""),
-            })
-    return alerts
+def wb_report_short(report: str) -> str:
+    if not report:
+        return ""
+    report = report.replace("：prerequisite not met: first_buddy (no buddy instance found)", "（需先领养 Buddy）")
+    segs = [s.strip() for s in report.split("；") if s.strip()]
+    keep = []
+    for i, seg in enumerate(segs):
+        if i == 0:
+            keep.append(seg)
+        elif "领旅行礼物" in seg or "本次 +共" in seg:
+            keep.append(seg)
+    text = "；".join(keep)
+    if len(text) > 86:
+        text = text[:84] + "…"
+    return text
+
+
+def build_workbuddy(today: str, runs_today: list, token: str, repo: str, cache: dict) -> tuple[dict, list]:
+    if not runs_today:
+        return empty_daily(today, "今日待运行（计划 00:15 起）"), []
+    runs_today = sorted(runs_today, key=lambda r: r["created_at"])
+    parsed: list = []
+    failed: list = []
+    for r in runs_today:
+        if r.get("status") != "completed":
+            continue
+        if r.get("conclusion") != "success":
+            failed.append(r)
+            continue
+        p = parse_workbuddy(download_log_text(token, repo, r["id"], cache))
+        if p.get("check_only"):
+            continue
+        parsed.append((r, p))
+    if not parsed:
+        if failed:
+            r = failed[-1]
+            d = empty_daily(today, "运行失败（#%d）" % r["id"])
+            d.update(state="fail", ok=False, failures=["工作流运行失败（#%d）" % r["id"]])
+            meta = run_meta(r)
+            d.update(run_time=meta["time"], duration_s=meta["duration_s"], run_url=meta["url"])
+            return d, meta
+        return empty_daily(today, "今日运行中…"), []
+
+    r, p = parsed[-1]
+    meta = run_meta(r)
+    gain = sum(max(0, int(x.get("credits_gained") or 0)) for _, x in parsed)
+    failures: list = []
+    if failed:
+        failures.append("最近一次运行失败（#%d）" % failed[-1]["id"])
+    if not p.get("ok"):
+        failures.append("签到未成功（%s）" % (p.get("result") or "失败"))
+    if p.get("needs_attention"):
+        failures.append("脚本标记需要关注")
+    state = "ok" if (p.get("ok") and not failures) else ("warn" if p.get("ok") else "fail")
+
+    rewards = [{"label": "今日积分", "value": "+%d" % gain, "unit": "", "tone": "good"}]
+    balances = []
+    if p.get("remaining_credits") is not None:
+        balances.append({"label": "积分余额", "value": fmt_num(p["remaining_credits"]), "unit": "", "tone": "primary"})
+    if p.get("streak_days") is not None:
+        balances.append({"label": "连续签到", "value": "%d" % p["streak_days"], "unit": "天", "tone": "normal"})
+
+    checks = []
+    result_text = {"ALREADY": "今日已签到（幂等跳过）", "AUTO": "自动签到成功"}.get(p.get("result") or "", p.get("result") or "未知")
+    checks.append({"label": "每日签到", "state": "ok" if p.get("ok") else "warn", "detail": result_text})
+    if p.get("report"):
+        checks.append({"label": "成长中心", "state": "ok" if p.get("ok") else "warn", "detail": wb_report_short(p["report"])})
+    if p.get("pending"):
+        names = "、".join(x["title"] for x in p["pending"][:2])
+        checks.append({"label": "待手动活动", "state": "info", "detail": "%d 项需真人操作（%s 等，不影响自动签到）" % (len(p["pending"]), names)})
+
+    summary = "今日 +%d 积分" % gain
+    if p.get("streak_days") is not None:
+        summary += " · 连续 %d 天" % p["streak_days"]
+    daily = {
+        "date": today, "ok": state == "ok", "state": state, "summary": summary,
+        "rewards": rewards, "balances": balances, "checks": checks, "failures": failures,
+        "run_time": meta["time"], "duration_s": meta["duration_s"], "run_url": meta["url"],
+    }
+    return daily, meta
+
+
+def vip_red_check(vip_state: dict, today: str, items: dict) -> tuple[dict, list]:
+    """红心任务：以闭环状态文件为准，日志里的「红心VIP单曲」做兜底。"""
+    failures: list = []
+    if not vip_state:
+        text = items.get("红心VIP单曲", "")
+        if "已核验到账" in text:
+            return {"label": "红心任务", "state": "ok", "detail": "今日 +3 成长值已到账"}, failures
+        return {"label": "红心任务", "state": "info", "detail": "今日暂无记录"}, failures
+    cur = vip_state.get("today") if isinstance(vip_state.get("today"), dict) else {}
+    watch = vip_state.get("watch") if isinstance(vip_state.get("watch"), dict) else {}
+    if cur.get("date") == today and cur.get("claimed"):
+        n = len(cur.get("ids") or [])
+        canceled = len(cur.get("canceled") or [])
+        detail = "红心 %d 首 → +3 已到账" % n
+        if canceled:
+            detail += " · 已取消临时红心 %d 首" % canceled
+        return {"label": "红心任务", "state": "ok", "detail": detail}, failures
+    if watch.get("date") == today and watch.get("ids"):
+        check_on = watch.get("check_on") or "次日"
+        return {"label": "红心任务", "state": "info", "detail": "已取消临时红心 %d 首，%s 复核是否扣回" % (len(watch["ids"]), check_on)}, failures
+    if vip_state.get("cancel_enabled") is False:
+        failures.append("自动取消红心已停用（复核发现扣回）")
+        return {"label": "红心任务", "state": "warn", "detail": "已停止自动取消红心，保留红心"}, failures
+    text = items.get("红心VIP单曲", "")
+    if "已核验到账" in text:
+        return {"label": "红心任务", "state": "ok", "detail": "今日 +3 成长值已到账"}, failures
+    return {"label": "红心任务", "state": "info", "detail": "今日尚未完成红心任务"}, failures
+
+
+def build_netease(today: str, hub: dict, vip_state: dict, run: dict) -> tuple[dict, list]:
+    seg = hub.get("netease") or {}
+    items = item_map(seg.get("items") or [])
+    failures: list = []
+    checks: list = []
+
+    sign_detail = items.get("黑胶乐签", "")
+    sign_ok = ("成功" in sign_detail) or ("已签" in sign_detail)
+    if sign_detail:
+        if sign_ok:
+            checks.append({"label": "黑胶乐签", "state": "ok", "detail": "成功"})
+        else:
+            st = "warn" if "失败" in sign_detail else "info"
+            checks.append({"label": "黑胶乐签", "state": st, "detail": sign_detail})
+            if st == "warn":
+                failures.append("黑胶乐签：%s" % sign_detail)
+
+    red, red_fail = vip_red_check(vip_state, today, items)
+    checks.append(red)
+    failures.extend(red_fail)
+
+    task_detail = items.get("成长值任务", "")
+    if task_detail:
+        done = re.findall(r"已完成\s*([^；]+)", task_detail)
+        left = re.findall(r"未完成\s*(.+)$", task_detail)
+        done_names = [x.strip() for x in (done[0].split("、") if done else []) if x.strip()]
+        left_names = [x.strip() for x in (left[0].split("、") if left else []) if x.strip()]
+        short = lambda s: TASK_SHORT.get(s, s)
+        detail = "已完成 %d 项" % len(done_names)
+        if done_names:
+            detail += "（%s）" % "、".join(short(x) for x in done_names)
+        if left_names:
+            detail += " · 未完成 %d 项需手动" % len(left_names)
+        checks.append({"label": "成长值任务", "state": "ok" if done_names else "info", "detail": detail})
+
+    yb_sign = items.get("云贝签到", "")
+    chest = items.get("开宝箱", "")
+    yb_today = hub.get("yunbei_today") or 0
+    yb_parts = []
+    yb_state = "info"
+    if yb_sign:
+        yb_ok = "成功" in yb_sign or "已签" in yb_sign
+        yb_parts.append("签到" + ("成功" if yb_ok else yb_sign))
+        yb_state = "ok" if yb_ok else ("warn" if "失败" in yb_sign else "info")
+        if yb_state == "warn":
+            failures.append("云贝签到：%s" % yb_sign)
+    if chest:
+        m = re.search(r"\+(\d+)", chest)
+        yb_parts.append("开宝箱 +%s" % m.group(1) if m else chest)
+    if yb_today:
+        yb_parts.append("流水 +%d" % yb_today)
+    if yb_parts:
+        checks.append({"label": "云贝", "state": yb_state, "detail": " · ".join(yb_parts)})
+
+    yb_task = items.get("云贝任务", "")
+    if yb_task:
+        if "失败" in yb_task:
+            checks.append({"label": "云贝任务", "state": "warn", "detail": yb_task})
+            failures.append("云贝任务：%s" % yb_task)
+        elif "成功" in yb_task:
+            checks.append({"label": "云贝任务", "state": "ok", "detail": yb_task})
+        else:
+            checks.append({"label": "云贝任务", "state": "info", "detail": yb_task})
+
+    lc = vip_state.get("last_check") if isinstance(vip_state.get("last_check"), dict) else {}
+    rewards = []
+    balances = []
+    if lc.get("date") == today and lc.get("today_score") is not None:
+        rewards.append({"label": "成长值", "value": "+%s" % lc["today_score"], "unit": "", "tone": "good"})
+    if yb_today:
+        rewards.append({"label": "云贝", "value": "+%d" % yb_today, "unit": "", "tone": "good"})
+    growth = lc.get("growth") if lc.get("date") == today else None
+    if growth is None:
+        m = re.search(r"当前\s*(\d+)", items.get("成长值", ""))
+        if m:
+            growth = int(m.group(1))
+    if growth is not None:
+        balances.append({"label": "黑胶成长值", "value": str(growth), "unit": "", "tone": "primary"})
+
+    if hub.get("account_failed"):
+        failures.insert(0, "登录态失效（Cookie 可能过期）")
+    if not sign_detail and not seg.get("success"):
+        failures.append("没有解析到任务结果")
+    if hub.get("account_failed"):
+        state = "fail"
+    else:
+        if not sign_ok and not any(f.startswith("黑胶乐签") for f in failures):
+            failures.append("黑胶乐签未成功")
+        state = "warn" if failures else "ok"
+
+    meta = run_meta(run)
+    parts = []
+    if lc.get("date") == today and lc.get("today_score") is not None:
+        parts.append("成长值 +%s" % lc["today_score"])
+    if yb_today:
+        parts.append("云贝 +%d" % yb_today)
+    summary = " · ".join(parts) if parts else ("全部成功" if state == "ok" else "需关注")
+    daily = {
+        "date": today, "ok": state == "ok", "state": state, "summary": summary,
+        "rewards": rewards, "balances": balances, "checks": checks, "failures": failures,
+        "run_time": meta["time"], "duration_s": meta["duration_s"], "run_url": meta["url"],
+    }
+    return daily, meta
+
+
+def _bili_daily(today: str, hub: dict, run: dict) -> tuple[dict, list]:
+    seg = hub.get("bilibili") or {}
+    items = item_map(seg.get("items") or [])
+    failures: list = []
+    checks: list = []
+    exp_gain = 0
+    for label in ("大会员签到", "观看视频", "分享视频", "银瓜子换硬币"):
+        detail = items.get(label, "")
+        if not detail:
+            continue
+        ok = ("成功" in detail) or ("已领" in detail) or ("已签" in detail)
+        if ok:
+            st = "ok"
+        elif "失败" in detail:
+            st = "warn"
+            failures.append("%s：%s" % (label, detail))
+        else:
+            st = "info"
+        checks.append({"label": label, "state": st, "detail": detail})
+        m = re.search(r"\+(\d+)\s*经验", detail)
+        if m:
+            exp_gain += int(m.group(1))
+    if not checks:
+        checks.append({"label": "每日任务", "state": "info", "detail": "今日没有记录到任务项"})
+    if hub.get("account_failed"):
+        failures.insert(0, "登录态失效（Cookie 可能过期）")
+
+    rewards = [{"label": "今日经验", "value": "+%d" % exp_gain, "unit": "", "tone": "good"}]
+    balances = []
+    acc = hub.get("bili_account") or {}
+    if acc:
+        if acc.get("coins") is not None:
+            balances.append({"label": "硬币", "value": str(acc["coins"]), "unit": "", "tone": "primary"})
+        if acc.get("level") is not None:
+            balances.append({"label": "等级", "value": "LV%s" % acc["level"], "unit": "", "tone": "normal"})
+
+    if hub.get("account_failed"):
+        state = "fail"
+    elif failures:
+        state = "warn"
+    elif seg.get("success") or checks:
+        state = "ok"
+    else:
+        state = "warn"
+
+    meta = run_meta(run)
+    summary = "今日 +%d 经验" % exp_gain
+    if acc.get("coins") is not None:
+        summary += " · 硬币 %s" % acc["coins"]
+    daily = {
+        "date": today, "ok": state == "ok", "state": state, "summary": summary,
+        "rewards": rewards, "balances": balances, "checks": checks, "failures": failures,
+        "run_time": meta["time"], "duration_s": meta["duration_s"], "run_url": meta["url"],
+    }
+    return daily, meta
+
+
+def doubao_state(rec: dict) -> str:
+    st = rec.get("state")
+    if st in ("ok", "warn", "fail"):
+        return st
+    if rec.get("ok"):
+        return "ok"
+    return "warn" if rec.get("status") == "clicked" else "fail"
+
+
+def doubao_summary(rec: dict) -> str:
+    parts = []
+    if rec.get("reward") is not None:
+        parts.append("+%s 额度" % rec["reward"])
+    if rec.get("streak") is not None:
+        parts.append("连签 %s 天" % rec["streak"])
+    return " · ".join(parts) if parts else ("今日已签到" if doubao_state(rec) == "ok" else "今日未签到")
+
+
+def build_doubao(today: str, db_days: dict) -> dict:
+    rec = db_days.get(today)
+    if not isinstance(rec, dict):
+        return empty_daily(today, "今日待运行（计划 08:00）")
+    state = doubao_state(rec)
+    rewards = []
+    balances = []
+    if rec.get("reward") is not None:
+        rewards.append({"label": "今日额度", "value": "+%s" % rec["reward"], "unit": "", "tone": "good"})
+    if rec.get("streak") is not None:
+        balances.append({"label": "连签", "value": "%s" % rec["streak"], "unit": "天", "tone": "primary"})
+    checks = [{
+        "label": "每日签到",
+        "state": "ok" if state == "ok" else "warn",
+        "detail": str(rec.get("message") or ""),
+    }]
+    failures = [] if state == "ok" else [str(rec.get("message") or "今日签到未成功")]
+    return {
+        "date": today, "ok": state == "ok", "state": state, "summary": doubao_summary(rec),
+        "rewards": rewards, "balances": balances, "checks": checks, "failures": failures,
+        "run_time": str(rec.get("at") or ""), "duration_s": None, "run_url": None,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 昨日对比 / 历史
+# ---------------------------------------------------------------------------
+
+def norm_state(rec) -> str | None:
+    if not isinstance(rec, dict):
+        return None
+    st = rec.get("state")
+    if st in ("ok", "warn", "fail"):
+        return st
+    if rec.get("ok") is True:
+        return "ok"
+    if rec.get("ok") is False:
+        return "fail"
+    return None
+
+
+def build_compare(today_state: str, y_state: str | None) -> dict:
+    tl = STATE_LABEL.get(today_state, today_state)
+    yl = STATE_LABEL.get(y_state)
+    if y_state is None:
+        return {"state": "first", "text": "首次记录 · 明天起自动与昨日对比"}
+    if today_state == "pending":
+        return {"state": "pending", "text": "今日待运行 · 昨日%s" % yl}
+    if y_state == "ok" and today_state == "ok":
+        return {"state": "same_ok", "text": "与昨日一致：成功"}
+    if y_state == "ok" and today_state in ("warn", "fail"):
+        return {"state": "regressed", "text": "较昨日变差：昨日成功 → 今日%s" % tl}
+    if y_state in ("warn", "fail") and today_state == "ok":
+        return {"state": "recovered", "text": "较昨日恢复：昨日%s → 今日成功" % yl}
+    if today_state in ("warn", "fail") and y_state in ("warn", "fail"):
+        return {"state": "same_bad", "text": "连续未完全成功：昨日%s → 今日%s" % (yl, tl)}
+    return {"state": "same", "text": "昨日%s → 今日%s" % (yl, tl)}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default="rongbin153/workbuddy-checkin-public")
     ap.add_argument("--token", default=os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or "")
-    ap.add_argument("--out", default="status/status.json")
+    ap.add_argument("--out", default=os.path.join(ROOT, "status", "status.json"))
+    ap.add_argument("--history", default=os.path.join(ROOT, "status", "daily_history.json"))
     args = ap.parse_args()
     if not args.token:
         print("missing token", file=sys.stderr)
         return 2
     repo, token = args.repo, args.token
     now = now_bj()
+    today = now.strftime("%Y-%m-%d")
+    yday = (now - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+    dates7 = [(now - datetime.timedelta(days=i)).strftime("%Y-%m-%d") for i in range(6, -1, -1)]
+    cache: dict = {}
 
-    # 1) 读取已有 status.json（用于在拿不到 Secrets 更新时间时沿用旧值）
-    old_creds = {}
+    # 1) 本地/仓库状态文件
+    vip_state = load_json_file(os.path.join(ROOT, "status", "vip_task.json"), {})
+    db_doc = load_json_file(os.path.join(ROOT, "status", "doubao_daily.json"), {})
+    db_days = db_doc.get("days") if isinstance(db_doc.get("days"), dict) else {}
+    history = load_json_file(args.history, {"version": 1, "days": {}})
+    hist_days = history.get("days") if isinstance(history.get("days"), dict) else {}
+    hist_days = {k: v for k, v in hist_days.items() if isinstance(v, dict)}
+
+    # 2) GitHub Actions 运行记录
+    runs_by_wf = {}
+    wf_meta = {}
+    for wf_file in ("checkin.yml", "checkinhub.yml"):
+        try:
+            data = api(token, "/repos/%s/actions/workflows/%s/runs?per_page=30" % (repo, wf_file))
+            runs_by_wf[wf_file] = data.get("workflow_runs", [])
+            wfs = api(token, "/repos/%s/actions/workflows/%s" % (repo, wf_file))
+            wf_meta[wf_file] = {"name": wfs.get("name"), "url": wfs.get("html_url")}
+        except Exception as exc:
+            print("fetch %s failed: %s" % (wf_file, exc), file=sys.stderr)
+            runs_by_wf[wf_file] = []
+            wf_meta[wf_file] = {}
+
+    # 3) WorkBuddy 今日
+    wb_runs = runs_by_wf.get("checkin.yml", [])
+    wb_today = [
+        r for r in wb_runs
+        if bj_date(r["created_at"]) == today
+        and not (r.get("inputs") or {}).get("check_only") in (True, "true")
+    ]
+    wb_daily, wb_meta = build_workbuddy(today, wb_today, token, repo, cache)
+
+    # 4) CheckinHub（网易云 / B站）今日
+    hub_runs = runs_by_wf.get("checkinhub.yml", [])
+    hub_state: dict = {}
+
+    def pick_hub(pid: str):
+        cands = []
+        for r in hub_runs:
+            if bj_date(r["created_at"]) != today:
+                continue
+            plat = str((r.get("inputs") or {}).get("platform") or "all").lower()
+            if plat not in ("all", pid):
+                continue
+            cands.append(r)
+        cands.sort(key=lambda r: r["created_at"], reverse=True)
+        fails = []
+        for r in cands:
+            if r.get("status") != "completed":
+                continue
+            if r.get("conclusion") != "success":
+                fails.append(r)
+                continue
+            log = download_log_text(token, repo, r["id"], cache)
+            h = parse_hub(log)
+            if h["present"].get(pid):
+                return r, h, fails
+        return None, None, fails
+
+    def build_platforms_today():
+        result = {}
+        # netease
+        r, h, fails = pick_hub("netease")
+        if r and h:
+            daily, meta = build_netease(today, h, vip_state, r)
+            result["netease"] = (daily, meta)
+        elif fails:
+            m = run_meta(fails[0])
+            d = empty_daily(today, "运行失败（#%d）" % m["id"])
+            d.update(state="fail", ok=False, failures=["工作流运行失败（#%d）" % m["id"]],
+                     run_time=m["time"], duration_s=m["duration_s"], run_url=m["url"])
+            result["netease"] = (d, m)
+        else:
+            result["netease"] = (empty_daily(today, "今日待运行（计划 08:00）"), None)
+        # bilibili
+        r, h, fails = pick_hub("bilibili")
+        if r and h:
+            daily, meta = _bili_daily(today, h, r)
+            result["bilibili"] = (daily, meta)
+        elif fails:
+            m = run_meta(fails[0])
+            d = empty_daily(today, "运行失败（#%d）" % m["id"])
+            d.update(state="fail", ok=False, failures=["工作流运行失败（#%d）" % m["id"]],
+                     run_time=m["time"], duration_s=m["duration_s"], run_url=m["url"])
+            result["bilibili"] = (d, m)
+        else:
+            result["bilibili"] = (empty_daily(today, "今日待运行（计划 08:00）"), None)
+        return result
+
+    hub_state = build_platforms_today()
+    db_daily = build_doubao(today, db_days)
+
+    daily_map = {
+        "workbuddy": (wb_daily, wb_meta),
+        "netease": hub_state["netease"],
+        "bilibili": hub_state["bilibili"],
+        "doubao": (db_daily, None),
+    }
+
+    # 5) 写入今日结果到历史（待运行不覆盖）
+    today_hist = dict(hist_days.get(today) or {})
+    for pid, (daily, _meta) in daily_map.items():
+        if daily["state"] == "pending":
+            continue
+        today_hist[pid] = {
+            "ok": daily["ok"],
+            "state": daily["state"],
+            "summary": daily["summary"],
+            "rewards": [{"label": x["label"], "value": x["value"], "unit": x.get("unit", "")} for x in daily.get("rewards", [])],
+            "updated_at": iso_bj(now),
+        }
+    hist_days[today] = today_hist
+    hist_days = {k: hist_days[k] for k in sorted(hist_days.keys())[-14:]}
+    history_out = {"version": 1, "updated_at": iso_bj(now), "days": hist_days}
     try:
-        raw = api(token, "/repos/%s/contents/status/status.json" % repo)
-        old = json.loads(base64_bytes(raw["content"]))
-        for p in old.get("platforms", []):
-            old_creds[p["id"]] = p.get("credential", {})
-    except Exception:
-        old = {}
+        os.makedirs(os.path.dirname(os.path.abspath(args.history)), exist_ok=True)
+        with open(args.history, "w", encoding="utf-8") as fh:
+            json.dump(history_out, fh, ensure_ascii=False, indent=1)
+    except OSError as exc:
+        print("history write failed: %s" % exc, file=sys.stderr)
 
-    # 2) Secrets 更新时间（GITHUB_TOKEN 可能无权限，失败则回退旧值）
-    secret_updated = {}
+    def lookup(pid: str, date: str):
+        if pid == "doubao":
+            rec = db_days.get(date)
+            if isinstance(rec, dict):
+                return {"state": doubao_state(rec), "summary": doubao_summary(rec)}
+        rec = (hist_days.get(date) or {}).get(pid)
+        if isinstance(rec, dict):
+            st = norm_state(rec)
+            if st:
+                return {"state": st, "summary": str(rec.get("summary") or "")}
+        return None
+
+    # 6) 凭据到期提醒（仅在 7 天内时提示）
+    secret_updated: dict = {}
     try:
         sec = api(token, "/repos/%s/actions/secrets" % repo)
         secret_updated = {s["name"]: s["updated_at"] for s in sec.get("secrets", [])}
     except Exception:
-        for pid, c in old_creds.items():
-            if c.get("label"):
-                secret_updated.setdefault(c["label"], c.get("updated_at"))
+        secret_updated = {}
 
-    def cred_for(meta):
-        name = meta["credential_name"]
-        up = secret_updated.get(name) or old_creds.get(meta["id"], {}).get("updated_at")
-        return cred_state(up, meta["credential_ttl"], meta["credential_note"], name, now)
-
-    # 3) 每个工作流的最近运行
-    runs_by_wf = {}
-    wf_meta = {}
-    for wf_file in ("checkin.yml", "checkinhub.yml", "doubaowork.yml"):
-        try:
-            data = api(token, "/repos/%s/actions/workflows/%s/runs?per_page=12" % (repo, wf_file))
-            runs_by_wf[wf_file] = data.get("workflow_runs", [])
-            wfs = api(token, "/repos/%s/actions/workflows/%s" % (repo, wf_file))
-            wf_meta[wf_file] = {"name": wfs.get("name"), "url": wfs.get("html_url"), "state": wfs.get("state")}
-        except Exception as exc:
-            runs_by_wf[wf_file] = []
-            wf_meta[wf_file] = {"error": str(exc)}
-
-    def run_summary(r):
-        created = parse_iso(r["created_at"])
-        started = parse_iso(r.get("run_started_at") or r["created_at"])
-        updated = parse_iso(r["updated_at"])
-        dur = int((updated - started).total_seconds())
-        event = "手动触发" if r["event"] == "workflow_dispatch" else ("定时触发" if r["event"] == "schedule" else r["event"])
-        return {
-            "id": r["id"],
-            "event": r["event"],
-            "event_text": event,
-            "title": r.get("display_title") or r.get("name"),
-            "status": r["status"],
-            "conclusion": r["conclusion"],
-            "created_at": iso_bj(created),
-            "created_at_iso": created.astimezone(BJ).isoformat(),
-            "duration_s": dur,
-            "url": r["html_url"],
-            "_created": created,
-        }
-
-    def pick_metric_run(runs, is_valid=None):
-        """返回 (最近一次运行, 最近一次有效运行)。"""
-        if not runs:
-            return None, None
-        latest = run_summary(runs[0])
-        for r in runs:
-            if r["conclusion"] == "success" and (is_valid is None or is_valid(r)):
-                return latest, run_summary(r)
-        return latest, None
-
-    def history(runs, limit=8):
-        return [{
-            "id": r["id"], "conclusion": r["conclusion"], "status": r["status"],
-            "created_at": iso_bj(parse_iso(r["created_at"])), "event": r["event"], "url": r["html_url"],
-        } for r in runs[:limit]]
-
-    platforms = []
+    platforms_out = []
     all_alerts = []
+    summary_counts = {"ok": 0, "issue": 0, "pending": 0}
+    y_ok = 0
+    y_issue = 0
 
-    # ---------------- WorkBuddy ----------------
-    meta_wb = PLATFORMS[0]
-    wb_runs = runs_by_wf.get("checkin.yml", [])
-    wb_latest, wb_metric_run = pick_metric_run(
-        wb_runs, lambda r: not (r.get("inputs") or {}).get("check_only") in (True, "true"))
-    wb_log = download_log_text(token, repo, wb_metric_run["id"]) if wb_metric_run else ""
-    wb = parse_workbuddy(wb_log) if wb_log else {}
-    wb_cred = cred_for(meta_wb)
-
-    wb_metrics = []
-    if wb:
-        if wb.get("remaining_credits") is not None:
-            wb_metrics.append({"label": "可用积分余额", "value": str(wb["remaining_credits"]), "unit": "积分", "tone": "primary"})
-        if wb.get("credits_gained") is not None:
-            wb_metrics.append({"label": "本次获得", "value": "+%d" % wb["credits_gained"], "unit": "积分", "tone": "good"})
-        if wb.get("streak_days") is not None:
-            wb_metrics.append({"label": "连续签到", "value": str(wb["streak_days"]), "unit": "天", "tone": "normal"})
-        if wb.get("total_credits") is not None:
-            wb_metrics.append({"label": "累计签到积分", "value": str(wb["total_credits"]), "unit": "积分", "tone": "normal"})
-    if not wb_metrics:
-        wb_metrics.append({"label": "指标", "value": "—", "unit": "", "tone": "muted"})
-
-    wb_checks = []
-    if wb:
-        result_text = {"ALREADY": "今日已签到（幂等跳过）", "AUTO": "自动签到成功", "SKIP": "跳过"}.get(wb.get("result") or "", wb.get("result") or "未知")
-        wb_checks.append({"label": "每日签到", "state": "ok" if wb.get("ok") else "warn", "detail": result_text})
-        if wb.get("report"):
-            report = wb["report"].replace(
-                "：prerequisite not met: first_buddy (no buddy instance found)",
-                "：需先领养 Buddy 后才能完成",
-            )
-            wb_checks.append({"label": "成长中心", "state": "ok", "detail": report[:170]})
-        if wb.get("pending"):
-            wb_checks.append({"label": "待完成活动", "state": "info", "detail": "有 %d 项需要真人操作（不影响自动签到）" % len(wb["pending"])})
-    wb_todos = [{"title": t["title"], "reward": "+%d 积分" % t["reward"]} for t in (wb.get("pending") or [])]
-
-    wb_status = "ok"
-    wb_extra = []
-    if wb_latest and wb_latest["conclusion"] == "failure":
-        wb_status = "down"
-    elif wb.get("needs_attention"):
-        wb_status = "warn"
-        wb_extra.append({
-            "level": "warn", "title": "WorkBuddy 有需要关注的事项",
-            "detail": "脚本标记了 needs_attention，可能有任务无法自动完成。",
-            "fix": "点开最近一次运行日志查看 report 字段，把内容发给 WorkBuddy。",
-            "run_url": wb_latest.get("url") if wb_latest else None,
-        })
-    wb_alerts = build_alerts("workbuddy", "WorkBuddy", wb_status, wb_latest, wb_cred, wb_extra, now)
-    wb_status = "down" if any(a["level"] == "danger" for a in wb_alerts) else ("warn" if any(a["level"] == "warn" for a in wb_alerts) else "ok")
-
-    platforms.append({
-        "id": "workbuddy", "name": meta_wb["name"], "emoji": meta_wb["emoji"], "subtitle": meta_wb["subtitle"],
-        "status": wb_status,
-        "status_text": {"ok": "运行正常", "warn": "需要关注", "down": "运行失败", "paused": "已搁置"}.get(wb_status, wb_status),
-        "workflow": {"file": "checkin.yml", "name": (wf_meta.get("checkin.yml") or {}).get("name"), "url": (wf_meta.get("checkin.yml") or {}).get("url")},
-        "schedule_text": meta_wb["schedule_text"], "next_run_at": next_run(meta_wb["schedule_points"], now),
-        "last_run": wb_latest or None, "metric_run_id": wb_metric_run["id"] if wb_metric_run else None,
-        "metrics": wb_metrics, "checks": wb_checks, "todos": wb_todos,
-        "credential": wb_cred, "history": history(wb_runs), "alerts": wb_alerts,
-        "run_note": "运行模式：真实签到 + 小小熊成长中心（幂等，已签到不会重复领）。",
-    })
-    all_alerts += [dict(a, platform="WorkBuddy") for a in wb_alerts]
-
-    # ---------------- CheckinHub（网易云 / B站） ----------------
-    hub_runs = runs_by_wf.get("checkinhub.yml", [])
-    hub_latest, hub_metric_run = pick_metric_run(hub_runs)
-    hub_log = download_log_text(token, repo, hub_metric_run["id"]) if hub_metric_run else ""
-    hub = parse_hub(hub_log) if hub_log else {}
-    hub_hist = history(hub_runs)
-
-    def hub_status_for(kind: str) -> tuple[str, list]:
-        extra = []
-        st = "ok"
-        if hub_latest and hub_latest["conclusion"] == "failure":
-            st = "down"
-        seg = hub.get(kind) or {}
-        if seg.get("fail", 0) > 0:
-            st = "warn" if st == "ok" else st
-            extra.append({
-                "level": "warn", "title": "%s 有 %d 项任务失败" % ("B站" if kind == "bilibili" else "网易云音乐", seg["fail"]),
-                "detail": "最近一次成功运行中该平台有任务返回失败，可能是个别接口变动或登录态异常。",
-                "fix": "点开运行日志查看失败项；如果是 Cookie 失效，重新登录复制 Cookie 写入对应 Secret。",
-                "run_url": hub_latest.get("url") if hub_latest else None,
-            })
-        if hub.get("account_failed"):
-            st = "down"
-            extra.append({
-                "level": "danger", "title": "%s 登录态可能已失效" % ("B站" if kind == "bilibili" else "网易云音乐"),
-                "detail": "日志中出现登录失败/ Cookie 失效特征。",
-                "fix": "重新登录网页版复制整行 Cookie，把新值保存到 .creds 并让 WorkBuddy 更新 Secret（或直接在 GitHub 仓库改 Secret）。",
-                "run_url": hub_latest.get("url") if hub_latest else None,
-            })
-        return st, extra
-
-    netease_st, netease_extra = hub_status_for("netease")
-    bili_st, bili_extra = hub_status_for("bilibili")
-    ne_cred = cred_for(PLATFORMS[1])
-    bl_cred = cred_for(PLATFORMS[2])
-
-    ne_seg = hub.get("netease") or {}
-    vip_metrics, vip_checks, vip_alerts = vip_task_report(
-        load_vip_state(), hub_latest.get("url") if hub_latest else None)
-    ne_metrics = vip_metrics + [
-        {"label": "今日云贝收益", "value": "+%d" % (hub.get("yunbei_lottery", 0) + hub.get("yunbei_today", 0)), "unit": "云贝", "tone": "good"},
-        {"label": "连签抽奖", "value": ("+%d" % hub.get("yunbei_lottery", 0)) if hub.get("yunbei_lottery") else "—", "unit": "云贝", "tone": "primary"},
-        {"label": "今日成功", "value": "%d" % ne_seg.get("success", 0), "unit": "项", "tone": "normal"},
-        {"label": "失败", "value": "%d" % ne_seg.get("fail", 0), "unit": "项", "tone": "normal"},
-    ]
-    ne_checks = list(vip_checks)
-    checks_map = {"黑胶乐签": "黑胶乐签", "云贝签到": "云贝签到", "云贝任务": "云贝任务", "会员任务奖励": "会员任务奖励"}
-    seen_checks = set()
-    for it in ne_seg.get("items", []):
-        label = it.split("：", 1)[1].split("：", 1)[0] if "：" in it else it
-        if "云贝流水" in it or label in ("红心VIP单曲", "成长值") or label.startswith("浏览任务["):
-            continue
-        detail = it.split("：", 1)[1] if "：" in it else it
-        if (label, detail) in seen_checks:
-            continue
-        seen_checks.add((label, detail))
-        if any(k in it for k in ("失败", "未成功", "没有可用")):
-            state = "warn"
-        elif "未完成" in it:
-            state = "info"
-        elif any(k in it for k in ("成功", "已领过", "抽奖", "已领取", "已上报", "已完成", "已触发")):
-            state = "ok"
+    for meta in PLATFORMS:
+        pid = meta["id"]
+        daily, run_info = daily_map[pid]
+        t_state = daily["state"]
+        y_rec = lookup(pid, yday)
+        y_state = y_rec["state"] if y_rec else None
+        y_sum = y_rec["summary"] if y_rec else ""
+        if y_state == "ok":
+            y_ok += 1
+        elif y_state in ("warn", "fail"):
+            y_issue += 1
+        if t_state == "ok":
+            summary_counts["ok"] += 1
+        elif t_state in ("warn", "fail"):
+            summary_counts["issue"] += 1
         else:
-            state = "info"
-        ne_checks.append({"label": label, "state": state, "detail": detail})
-    if hub.get("nick"):
-        ne_checks.insert(0, {"label": "账号", "state": "ok", "detail": "昵称：%s" % hub["nick"]})
-    ne_checks.append({"label": "已关闭项", "state": "muted", "detail": "听歌打卡 / 免费听 / 小众听歌（按你的要求不执行）"})
+            summary_counts["pending"] += 1
 
-    ne_alerts = build_alerts("netease", "网易云音乐", netease_st, hub_latest, ne_cred, netease_extra, now) + vip_alerts
-    netease_st = "down" if any(a["level"] == "danger" for a in ne_alerts) else ("warn" if any(a["level"] == "warn" for a in ne_alerts) else "ok")
+        compare = build_compare(t_state, y_state)
+        days_strip = []
+        for d in dates7:
+            if d == today:
+                st = t_state
+            else:
+                rec = lookup(pid, d)
+                st = rec["state"] if rec else None
+            days_strip.append({
+                "date": d, "short": d[5:], "state": st or "none",
+                "label": STATE_LABEL.get(st, "无记录"), "is_today": d == today,
+                "future": d > today,
+            })
 
-    platforms.append({
-        "id": "netease", "name": "网易云音乐", "emoji": "\U0001f3b5", "subtitle": "黑胶乐签 · 云贝签到 · 云贝任务",
-        "status": netease_st,
-        "status_text": {"ok": "运行正常", "warn": "需要关注", "down": "运行失败", "paused": "已搁置"}.get(netease_st, netease_st),
-        "workflow": {"file": "checkinhub.yml", "name": (wf_meta.get("checkinhub.yml") or {}).get("name"), "url": (wf_meta.get("checkinhub.yml") or {}).get("url")},
-        "schedule_text": PLATFORMS[1]["schedule_text"], "next_run_at": next_run(PLATFORMS[1]["schedule_points"], now),
-        "last_run": hub_latest or None, "metric_run_id": hub_metric_run["id"] if hub_metric_run else None,
-        "metrics": ne_metrics, "checks": ne_checks, "todos": [], "credential": ne_cred,
-        "history": hub_hist, "alerts": ne_alerts,
-        "run_note": "精简模式：只做乐签/云贝签到/云贝任务，听歌打卡与免费听已关闭。",
-    })
-    all_alerts += [dict(a, platform="网易云音乐") for a in ne_alerts]
+        p_alerts = []
+        fix = meta["fix"]
+        run_url = daily.get("run_url")
+        if t_state == "fail":
+            p_alerts.append({
+                "level": "danger",
+                "title": "今日签到失败",
+                "detail": "；".join(daily["failures"]) or daily["summary"],
+                "fix": fix, "run_url": run_url,
+            })
+        elif t_state == "warn":
+            p_alerts.append({
+                "level": "warn",
+                "title": "今日部分失败",
+                "detail": "；".join(daily["failures"]) or daily["summary"],
+                "fix": fix, "run_url": run_url,
+            })
+        # 凭据 7 天内到期提醒
+        up = secret_updated.get(meta["credential_name"]) if meta["credential_name"] else None
+        if up and meta["credential_ttl"]:
+            try:
+                age = (now - parse_iso(up)).total_seconds() / 86400.0
+                remain = meta["credential_ttl"] - age
+                if remain <= 7:
+                    p_alerts.append({
+                        "level": "warn" if remain > 0 else "danger",
+                        "title": "凭据%s" % ("已过期" if remain <= 0 else "即将到期（约 %.0f 天）" % remain),
+                        "detail": "%s 上次更新于 %s。" % (meta["credential_name"], up[:10]),
+                        "fix": meta["credential_note"], "run_url": None,
+                    })
+            except Exception:
+                pass
 
-    bl_seg = hub.get("bilibili") or {}
-    exp_gain = 0
-    for it in bl_seg.get("items", []):
-        m = re.search(r"\+(\d+)\s*经验", it)
-        if m:
-            exp_gain += int(m.group(1))
-    bl_metrics = [
-        {"label": "今日经验", "value": "+%d" % exp_gain, "unit": "经验", "tone": "good"},
-        {"label": "今日成功", "value": "%d" % bl_seg.get("success", 0), "unit": "项", "tone": "normal"},
-        {"label": "失败", "value": "%d" % bl_seg.get("fail", 0), "unit": "项", "tone": "normal"},
-        {"label": "大会员", "value": hub.get("vip") or "—", "unit": "", "tone": "normal"},
-    ]
-    bl_checks = []
-    if hub.get("mid"):
-        bl_checks.append({"label": "账号", "state": "ok", "detail": "登录成功 mid=%s（大会员=%s）" % (hub["mid"], hub.get("vip") or "否")})
-    for it in bl_seg.get("items", []):
-        label = it.split("：", 1)[1].split("：", 1)[0] if "：" in it else it
-        state = "ok" if "成功" in it else "info"
-        bl_checks.append({"label": label, "state": state, "detail": it.split("：", 1)[1] if "：" in it else it})
-    bl_checks.append({"label": "已关闭项", "state": "muted", "detail": "投币 / 粉丝牌点亮（按你的要求不执行）"})
+        for a in p_alerts:
+            all_alerts.append(dict(a, platform=meta["name"]))
 
-    bl_alerts = build_alerts("bilibili", "B站", bili_st, hub_latest, bl_cred, bili_extra, now)
-    bili_st = "down" if any(a["level"] == "danger" for a in bl_alerts) else ("warn" if any(a["level"] == "warn" for a in bl_alerts) else "ok")
+        if pid == "doubao":
+            log_url = None
+            footer = "本机计划任务 08:00 · 日志 checkin.log"
+        else:
+            log_url = (run_info or {}).get("url") or run_url
+            if run_info:
+                dur = run_info.get("duration_s")
+                footer = "最近运行 %s" % run_info.get("time", "")
+                if dur is not None:
+                    footer += " · 耗时 %s" % (("%d 分 %d 秒" % (dur // 60, dur % 60)) if dur >= 60 else "%d 秒" % dur)
+            else:
+                footer = "今日暂无运行记录"
 
-    platforms.append({
-        "id": "bilibili", "name": "B站", "emoji": "\U0001f4fa", "subtitle": "每日经验 · 观看/分享 · 银瓜子换硬币",
-        "status": bili_st,
-        "status_text": {"ok": "运行正常", "warn": "需要关注", "down": "运行失败", "paused": "已搁置"}.get(bili_st, bili_st),
-        "workflow": {"file": "checkinhub.yml", "name": (wf_meta.get("checkinhub.yml") or {}).get("name"), "url": (wf_meta.get("checkinhub.yml") or {}).get("url")},
-        "schedule_text": PLATFORMS[2]["schedule_text"], "next_run_at": next_run(PLATFORMS[2]["schedule_points"], now),
-        "last_run": hub_latest or None, "metric_run_id": hub_metric_run["id"] if hub_metric_run else None,
-        "metrics": bl_metrics, "checks": bl_checks, "todos": [], "credential": bl_cred,
-        "history": hub_hist, "alerts": bl_alerts,
-        "run_note": "精简模式：观看视频 + 分享视频 + 银瓜子换硬币，不投币、不点粉丝牌。",
-    })
-    all_alerts += [dict(a, platform="B站") for a in bl_alerts]
+        platforms_out.append({
+            "id": pid,
+            "name": meta["name"],
+            "emoji": meta["emoji"],
+            "subtitle": meta["subtitle"],
+            "today_state": t_state,
+            "today_text": TODAY_TEXT.get(t_state, t_state),
+            "today": daily,
+            "yesterday": {"date": yday, "state": y_state, "label": STATE_LABEL.get(y_state, "无记录"), "summary": y_sum},
+            "compare": compare,
+            "schedule_text": meta["schedule_text"],
+            "next_run_at": next_run(meta["schedule_points"], now),
+            "days": days_strip,
+            "alerts": p_alerts,
+            "wf_url": (wf_meta.get(meta["workflow_file"]) or {}).get("url"),
+            "log_url": log_url,
+            "footer": footer,
+        })
 
-    # ---------------- 豆包（2027-01-01 起：本机计划任务） ----------------
-    db_runs = runs_by_wf.get("doubaowork.yml", [])
-    db_latest, db_metric_run = pick_metric_run(db_runs)
-    db_alerts = [{
-        "level": "info", "title": "豆包签到：已改本机定时",
-        "detail": "2027-01-01 起改由本机 Windows 计划任务 DoubaoDailyCheckin 完成（D:/programfiles/doubao-checkin/，每天 09:30 + 登录补跑；Playwright 驱动系统 Edge 打开活动页点「立即签到」）。2027-01-01 首次实测已领 +200 额度、连签 1 天。",
-        "fix": "活动页 1 月 15 日下线；若日志报登录失效/找不到按钮，在浏览器重新登录 doubao.com 复制 Cookie 覆盖 D:/programfiles/doubao-checkin/cookie.txt。",
-        "run_url": db_latest.get("url") if db_latest else None,
-    }]
-    platforms.append({
-        "id": "doubao", "name": "豆包", "emoji": "\U0001f4ac", "subtitle": "每日签到领额度（本机定时）",
-        "status": "ok", "status_text": "本机定时",
-        "workflow": {"file": "doubaowork.yml", "name": (wf_meta.get("doubaowork.yml") or {}).get("name"), "url": (wf_meta.get("doubaowork.yml") or {}).get("url")},
-        "schedule_text": PLATFORMS[3]["schedule_text"], "next_run_at": "",
-        "last_run": db_latest or None, "metric_run_id": db_metric_run["id"] if db_metric_run else None,
-        "metrics": [
-            {"label": "每日额度", "value": "200", "unit": "额度", "tone": "ok"},
-            {"label": "最近实测", "value": "+200", "unit": "2027-01-01", "tone": "ok"},
-            {"label": "活动页", "value": "1/15", "unit": "下线", "tone": "muted"},
-        ],
-        "checks": [
-            {"label": "本机计划任务", "state": "ok", "detail": "DoubaoDailyCheckin：每天 09:30 + 登录补跑 → 2027-01-01 已领 +200 额度（连签 1 天）"},
-            {"label": "运行日志", "state": "info", "detail": "D:/programfiles/doubao-checkin/checkin.log"},
-        ],
-        "todos": [], "credential": {"label": ""}, "history": history(db_runs), "alerts": db_alerts,
-        "run_note": "已改本机计划任务签到（Edge 无头 + 网页 Cookie）；云端 doubaowork.yml 保留仅作备用。",
-    })
-    all_alerts += [dict(a, platform="豆包") for a in db_alerts]
+    order = {"danger": 0, "warn": 1}
+    all_alerts.sort(key=lambda a: order.get(a.get("level"), 9))
 
-    summary = {
-        "total": len(platforms),
-        "ok": sum(1 for p in platforms if p["status"] == "ok"),
-        "warn": sum(1 for p in platforms if p["status"] == "warn"),
-        "down": sum(1 for p in platforms if p["status"] == "down"),
-        "paused": sum(1 for p in platforms if p["status"] == "paused"),
-        "alerts_danger": sum(1 for a in all_alerts if a["level"] == "danger"),
-        "alerts_warn": sum(1 for a in all_alerts if a["level"] == "warn"),
-    }
-    # 清理仅用于内存计算的内部字段
-    for p in platforms:
-        if p.get("last_run"):
-            p["last_run"] = {k: v for k, v in p["last_run"].items() if not k.startswith("_")}
     status = {
-        "schema": 1,
+        "schema": 2,
         "generated_at": iso_bj(now),
         "generated_at_iso": now.isoformat(),
         "repo": repo,
         "repo_url": "https://github.com/" + repo,
-        "summary": summary,
+        "today": today,
+        "yesterday": yday,
+        "summary": {
+            "total": len(platforms_out),
+            "today_ok": summary_counts["ok"],
+            "today_issue": summary_counts["issue"],
+            "today_pending": summary_counts["pending"],
+            "yesterday_ok": y_ok,
+            "yesterday_issue": y_issue,
+            "alerts_danger": sum(1 for a in all_alerts if a["level"] == "danger"),
+            "alerts_warn": sum(1 for a in all_alerts if a["level"] == "warn"),
+        },
         "alerts": all_alerts,
-        "platforms": platforms,
+        "platforms": platforms_out,
     }
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(status, fh, ensure_ascii=False, indent=2)
-    print("status written:", args.out, "| platforms:", len(platforms), "| alerts:", len(all_alerts))
+    print("status written:", args.out, "| today ok/issue/pending: %d/%d/%d | alerts: %d" % (
+        summary_counts["ok"], summary_counts["issue"], summary_counts["pending"], len(all_alerts)))
     return 0
-
-
-def base64_bytes(b64: str) -> bytes:
-    import base64 as _b64
-    return _b64.b64decode(b64)
 
 
 if __name__ == "__main__":

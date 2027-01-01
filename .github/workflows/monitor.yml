@@ -2,7 +2,8 @@ name: 签到状态监控（数据面板）
 
 on:
   schedule:
-    - cron: '0 */2 * * *'
+    # UTC 奇数点 :20 = 北京时间奇数点 :20（09:20 可覆盖 08:00 签到与 08:15 WorkBuddy）
+    - cron: '20 1,3,5,7,9,11,13,15,17,19,21,23 * * *'
   workflow_dispatch:
 
 permissions:
@@ -31,17 +32,18 @@ jobs:
       - name: Collect status
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python scripts/collect_status.py --repo "${{ github.repository }}" --out status/status.json
+        run: python scripts/collect_status.py --repo "${{ github.repository }}" --out status/status.json --history status/daily_history.json
 
       - name: Commit status snapshot
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add status/status.json
+          git add status/status.json status/daily_history.json
           if git diff --cached --quiet; then
             echo "status unchanged"
           else
             git commit -m "chore: 更新签到状态快照 [skip ci]"
+            git pull --rebase --autostash origin main || true
             git push
           fi
 
@@ -52,10 +54,12 @@ jobs:
           d = json.load(open('status/status.json', encoding='utf-8'))
           s = d['summary']
           print('更新于', d['generated_at'])
-          print('平台 %d：正常 %d / 关注 %d / 失败 %d / 已搁置 %d' % (s['total'], s['ok'], s['warn'], s['down'], s['paused']))
+          print('今日：成功 %d / 异常 %d / 待运行 %d（共 %d）｜昨日成功 %d' % (
+              s['today_ok'], s['today_issue'], s['today_pending'], s['total'], s['yesterday_ok']))
           for p in d['platforms']:
-              last = p.get('last_run') or {}
-              print('- %s: %s（最近运行 %s %s）' % (p['name'], p['status_text'], last.get('created_at', '—'), last.get('conclusion', '—')))
+              t = p.get('today') or {}
+              c = p.get('compare') or {}
+              print('- %s: %s | %s | %s' % (p['name'], p.get('today_text'), t.get('summary', '—'), c.get('text', '')))
           for a in d['alerts']:
               print('  [%s] %s' % (a['level'], a['title']))
           PY
