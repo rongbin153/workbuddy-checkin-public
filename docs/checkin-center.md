@@ -1,6 +1,6 @@
 # Checkin Center（统一云端签到仓库）
 
-本仓库是 `rongbin153` 的统一云端签到中心。WorkBuddy、网易云、B站跑在 GitHub Actions 上（电脑关机不影响）；豆包每日签到自 2027-01-01 起改为本机 Windows 计划任务（活动页只认电脑版客户端 UA，且 1 月 15 日下线）；抖音续火花自 2027-01-01 起为本机计划任务（每天 23:30 检测并补发）。
+本仓库是 `rongbin153` 的统一云端签到中心。WorkBuddy、网易云、B站、抖音火花跑在 GitHub Actions 上（电脑关机不影响）；豆包每日签到自 2027-01-01 起改为本机 Windows 计划任务（活动页只认电脑版客户端 UA，且 1 月 15 日下线）；抖音续火花自 2027-01-02 起迁到 GitHub Actions 云端运行（每天 23:15 触发，23:26 起扫描，23:25~23:59 只对「我没发」的好友补发），本机只用于扫码登录（扫码后登录态自动加密上传到 Secret，云端接管）。
 
 ## 工作流与平台
 
@@ -10,7 +10,7 @@
 | `.github/workflows/checkinhub.yml` | CheckinHub 每日签到（网易云 / B站） | 网易云音乐（乐签 + 会员成长任务 + 云贝签到/任务，已关闭听歌打卡、免费听、小众听歌）、B站（大会员签到 + 经验任务，已关闭投币与粉丝牌点亮） | `0 0 * * *` | 08:00 |
 | 本机计划任务 `DoubaoDailyCheckin`（`D:/programfiles/doubao-checkin/run_daily.py`） | 豆包每日签到（豆包工作 / 天天领额度） | 豆包每日签到 +200 额度（Playwright 驱动系统 Edge 无头 + 网页 Cookie 点「立即签到」，结果发布到 `status/doubao_daily.json`） | 本机 | 每天 08:00 + 登录补跑 |
 | `.github/workflows/doubaowork.yml` | 豆包每日签到（备用，已由本机计划任务取代） | 豆包每日签到（云端出口/签名限制，保留但不再依赖） | `0 0 * * *` | 08:00 |
-| 本机计划任务 `DouyinSparkDaily`（`D:/programfiles/douyin-spark/run_daily.py`） | 抖音火花自动续火（抖音私信） | 抖音聊天火花：23:30 检测「亮/灰/已断」+ 今日我与对方是否已发 → 只在未发时补发一条（结果发布到 `status/douyin_streak.json`） | 本机 | 每天 23:30 |
+| `.github/workflows/douyin.yml` | 抖音火花自动续火（抖音私信，云端） | 抖音聊天火花：23:15 触发 → 23:26 起检测「亮 / 灰 / 已断」+ 今日我与对方是否已发 → 只在「我没发」时补发一条（结果提交 `status/douyin_streak.json`；面板第 5 卡 + 火花列表面板 `docs/douyin.html`） | `15 15 * * *` | 23:15（发送窗口 23:25~23:59） |
 
 ## Secrets 清单
 
@@ -21,6 +21,7 @@
 | `BILIBILI_ACCOUNTS` | B站 | 每行一个账号：`SESSDATA=值; bili_jct=值` |
 | `NETEASE_ACCOUNTS` | 网易云 | 每行一个账号：`MUSIC_U=值; __csrf=值`（可选 `\|歌单ID`） |
 | `DOUBAOWORK_COOKIE` | 豆包（备用） | 浏览器 doubao.com 的 Cookie 整行（必须含 `sessionid` 或 `sessionid_ss`）；本机方案改用 `D:/programfiles/doubao-checkin/cookie.txt`，此 Secret 可留空 |
+| `DOUYIN_STORAGE_B64` | 抖音火花（云端） | 抖音网页版登录态 storage_state 的 base64（由本机 `D:/programfiles/douyin-spark/登录抖音.vbs` 扫码后自动加密写入，不要明文粘贴） |
 | `SERVERCHAN_SENDKEY` | 全部 | Server酱 SendKey（可选）：每日汇总 + 失效提醒到微信 |
 
 ## Variables（可选，Settings → Secrets and variables → Actions → Variables）
@@ -81,26 +82,30 @@
 - 脚本改动（同步在 `doubaowork/doubaowork_daily.py`）：`DOUBAOWORK_BROWSER_CHANNEL=msedge` 复用系统 Edge（无需下载 Chromium）；首屏轮询等待（页面 SSR 需 10 秒以上才有内容）；点击后重载复核。
 - 活动 1 月 15 日下线后脚本会返回 unknown（找不到签到按钮），届时停用计划任务即可。
 
-## 抖音火花（2027-01-01 起：本机计划任务 23:30）
+## 抖音火花（2027-01-02 起：云端 GitHub Actions 运行）
 
-- 部署：`D:/programfiles/douyin-spark/`（`douyin_spark.py` 核心 + `run_daily.py` 包装 + `config.json` + `profile/` Edge 登录态 + `state.json` 账本 + `checkin.log`）；计划任务 `DouyinSparkDaily` 每天 23:30（登录时运行、错过补跑、单实例）。
+- 云端执行：`.github/workflows/douyin.yml` 每天 23:15（北京）触发 → 还原登录态 → 等待到 23:26 → `scripts/douyin_spark.py` 扫描私信会话并按规则补发 → `scripts/douyin_publish.py` 合并进 `status/douyin_streak.json` → 提交并触发 monitor 刷新；本机不需要开机。
+- 登录（只需一次，掉线时重来）：双击 `D:/programfiles/douyin-spark/登录抖音.vbs`（无黑框，弹出 Edge）→ 用抖音 App 扫码 → 登录成功后自动把登录态加密上传到 Secret `DOUYIN_STORAGE_B64` → 自动做一次「只检测不发送」的扫描，打开本地火花列表 `report.html` 并发布到面板。
+- 部署目录（仅登录/调试工具）：`D:/programfiles/douyin-spark/`：`douyin_spark.py`（核心）、`login_flow.py`（登录 + 上传 + 检测）、`upload_state.py`（写 Secret）、`report.py`（生成火花列表 HTML）、`run_daily.py`（本机检测入口）、`登录抖音.vbs`、`立即检测.vbs`、`dryrun.bat`。原每天 23:30 的本机计划任务 `DouyinSparkDaily` 已删除。
 - 火花规则：双方连续互发 3 天点亮；之后每天双方各至少发 1 条，当天 24:00 前没完成 → 火花熄灭（断）；断火当天再发也救不回，首次断火后连续互发 3 天可重燃（部分天数有 1~7 天恢复窗口），超过约 6~7 天标识消失。
 - 状态判定：会话行火花图标亮 = `lit`（今日已续）；灰 = `dim`（今天还没完成双向互动，还活着）；熄灭/文字标记、或昨天有记录今天标识消失、或天数骤降 = `broken`（已断）；「火花即将熄灭」只是提醒文案，按 `dim` 处理。
 - 决策（`decide()`）：
+
   | 火花 | 今日我发 | 今日对方发 | 动作 | 结果 |
   | --- | --- | --- | --- | --- |
   | lit | - | - | 不发 | done |
-  | dim | 是 | 否 | 不发（不重复骚扰） | waiting_peer |
+  | dim | 是 | 否 | 不发（不重复发） | waiting_peer |
   | dim | 否 | 是 | 补发一条 | sent |
   | dim | 否 | 否 | 补发一条（对方仍不发则 23:59 后断） | sent_risk |
   | dim | 未知 | 未知 | 看最后一条：我发的不发；对方/无消息则补发 | waiting_peer / sent |
   | broken | 任意 | 任意 | 不发（记录断火，即使我今天发过也不算续上） | broken |
   | none | - | - | 不处理 | no_spark |
-- 技术实现：Playwright 驱动系统 Edge（`channel=msedge`，有头，复用 `profile/` 持久登录态 + `runtime/cookies.json` 备份），只操作 `https://www.douyin.com/chat` 网页版私信；会话列表虚拟滚动扫描全部好友；打开「灰火」会话读 `div[data-message-server-id]` 消息行，按气泡左右半区判断发送者、按时间标签（今天/昨天/日期/裸 HH:mm）判断是否今日，发送后以「输入框清空」确认；每天每人最多一条，`state.json` 记 `sent` 名单按天幂等。
-- 命令：`login.bat`（扫码登录，只需一次/掉线时）、`dryrun.bat`（检测不发送 + 打印结果）、`run_force.bat`（立即正式跑一轮并发布）、`douyin_spark.py --inspect`（抓原始 DOM/消息到 `inspect/` 便于改版校准）、`--selftest`（离线自检决策表/时间解析，全通过）。
-- 发布链路：`run_daily.py` 跑完把当天记录合并进仓库 `status/douyin_streak.json`（保留 30 天）并触发 `monitor.yml` 刷新面板；数据面板第 5 张卡「抖音火花」展示：今日已续 / 自动补发 / 火花总数 三个指标 + 每个好友一行（火花天数 · 结果 · 我✓/✗ 对方✓/✗）+ 断火/失败明细红块 + 与昨日对比。
-- 登录失效：面板显示「登录失效：需要重新扫码登录」，双击 `D:/programfiles/douyin-spark/login.bat` 重新扫码即可。
-- 限制：电脑 23:30 必须开机且已登录桌面（锁屏可，关机则该天按平台规则直接断）；页面改版时用 `--inspect` 校准 `JS_LIB` 选择器。
+
+- 技术实现：云端用 Playwright headless Chromium + `runtime/douyin/storage_state.json` 还原登录态；本机扫码用系统 Edge（`channel=msedge`，有头，`profile/` 持久目录）；只操作 `https://www.douyin.com/chat` 网页版私信；虚拟滚动扫描全部会话；打开「灰火」会话读 `div[data-message-server-id]` 消息行，按气泡左右半区判发送者、按时间标签判是否今日；发送以「输入框清空」确认；每天每人最多一条；发送前实时判断是否在 23:25~23:59 窗口内。
+- 数据面板：主面板第 5 张卡「抖音火花」（今日已续 / 自动补发 / 火花总数 + 每个好友一行 + 断火/失败红块 + 昨日对比，卡片底部有「火花列表 ↗」入口）；完整列表是独立页 `docs/douyin.html`：顶部汇总 KPI、今日火花列表表（好友 / 火花状态·天数 / 今日我发 / 今日对方发 / 结果 / 说明 / 发出的消息）、最近 30 天记录（点击切换查看）；离线有内嵌快照，在线自动拉取最新 `status/douyin_streak.json`。
+- 登录失效：面板显示「登录失效：需要重新扫码登录（双击 登录抖音.vbs）」，双击 `D:/programfiles/douyin-spark/登录抖音.vbs` 重新扫码即可（登录态自动上传，无需手动改 Secret）。
+- 限制：GitHub Actions 的 cron 可能延迟数分钟（已提前到 23:15 触发并等到 23:26 再扫描，一般 23:30~23:50 完成；若 23:59 后才开始扫描，脚本按时间窗跳过发送并记录）；云端出口是数据中心 IP，若抖音触发风控/验证码会表现为「等待会话列表超时」，看 Actions 日志，必要时可回退本机 `run_daily.py` 运行。
+- 离线自检：`python scripts/douyin_spark.py --selftest`（决策表/时间解析 36 项全过）。
 
 ## 维护
 
@@ -116,13 +121,13 @@
 - 数据链路：
   - `.github/workflows/monitor.yml` 每天 08:25 先刷新一次（覆盖 08:00 签到与 08:15 WorkBuddy，让早 8 点结果尽快上屏），之后每 2 小时刷新（北京时间奇数点 20 分，09:20 起）；运行 `scripts/collect_status.py` 生成 `status/status.json` 与 `status/daily_history.json` 并自动提交回仓库；
   - 豆包本机任务在 08:00 运行后主动发布 `status/doubao_daily.json` 并触发一次 monitor 刷新；
-  - 抖音火花本机任务在 23:30 运行后主动发布 `status/douyin_streak.json` 并触发一次 monitor 刷新。
+  - 抖音云端工作流 `douyin.yml` 在 23:15 跑完后提交 `status/douyin_streak.json` 并触发一次 monitor 刷新；monitor 采集后由 `scripts/embed_snapshots.py` 把 `status/status.json` 与 `status/douyin_streak.json` 快照内嵌进 `docs/index.html` 与 `docs/douyin.html`。
 - 数据模型（v2，按「天」看结果）：
   - 每个平台一张卡：**今日状态**（今日成功 / 部分失败 / 今日失败 / 待运行）、**昨日对比**（昨日成功 / 昨日失败 / 较昨日恢复 / 较昨日变差 / 首次记录）、**今日获得 + 当前余额**（每卡 3 个关键指标）、任务检查项、失败明细（红色块单独列出）、近 7 天结果条；
   - 顶部 4 个汇总块：今日成功数、今日异常数、今日待运行数、昨日成功数；所有失败 / 部分失败 / 凭据 7 天内到期会汇总到顶部提示条并附处理办法；
   - `status/daily_history.json` 保存最近 14 天每日结果，次日自动与昨天对比；每天 00:00 后到 08:00 前显示「今日待运行 · 昨日…」。
 - 布局：卡片网格自适应（宽屏一行 4 张、中屏 3 张、窄屏 1 张），每卡指标一行 3 个；已去掉凭据进度条、历史运行列表、长备注等无用信息。
-- 豆包卡片数据来自本机发布的 `status/doubao_daily.json`（错误时可在 `D:/programfiles/doubao-checkin/checkin.log` 查原因）；抖音卡片数据来自 `status/douyin_streak.json`（日志 `D:/programfiles/douyin-spark/checkin.log`）。
+- 豆包卡片数据来自本机发布的 `status/doubao_daily.json`（错误时可在 `D:/programfiles/doubao-checkin/checkin.log` 查原因）；抖音卡片与 `docs/douyin.html` 数据来自 `status/douyin_streak.json`（云端运行日志看 GitHub Actions `douyin.yml`；本机登录日志 `D:/programfiles/douyin-spark/checkin.log`）。
 
 ## 来源与许可
 

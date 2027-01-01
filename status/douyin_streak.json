@@ -1,22 +1,22 @@
 {
  "version": 1,
- "updated_at": "2027-01-01 23:05:25",
+ "updated_at": "2027-01-01 23:02:15",
  "days": {
   "2027-01-01": {
    "date": "2027-01-01",
-   "at": "23:05",
+   "at": "23:02",
    "ok": false,
    "state": "fail",
    "status": "need_login",
-   "summary": "登录失效：需要重新扫码登录（双击 login.bat）",
+   "summary": "登录失效：需要重新扫码登录（双击「登录抖音.vbs」）",
    "counts": {},
    "friends": [],
    "issues": [
     "未登录（页面为扫码登录弹层）"
    ],
    "error": "未登录（页面为扫码登录弹层）",
-   "elapsed_s": 10.8,
-   "updated_at": "2027-01-01 23:05:24"
+   "elapsed_s": 10.4,
+   "updated_at": "2027-01-01 23:02:15"
   }
  }
 }

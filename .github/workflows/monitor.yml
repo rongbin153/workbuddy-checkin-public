@@ -36,11 +36,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/collect_status.py --repo "${{ github.repository }}" --out status/status.json --history status/daily_history.json
 
+      - name: Embed snapshots into docs pages
+        run: python scripts/embed_snapshots.py
+
       - name: Commit status snapshot
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add status/status.json status/daily_history.json
+          git add status/status.json status/daily_history.json docs/index.html docs/douyin.html
           if git diff --cached --quiet; then
             echo "status unchanged"
           else

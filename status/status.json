@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "generated_at": "2027-01-01 23:05:35",
-  "generated_at_iso": "2027-01-01T23:05:35.554640+08:00",
+  "generated_at": "2027-01-01 23:16:09",
+  "generated_at_iso": "2027-01-01T23:16:09.363689+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "today": "2027-01-01",
@@ -21,7 +21,7 @@
       "level": "danger",
       "title": "今日自动续火失败",
       "detail": "未登录（页面为扫码登录弹层）",
-      "fix": "查看本机日志 D:/programfiles/douyin-spark/checkin.log；登录失效时双击 D:/programfiles/douyin-spark/login.bat 重新扫码；页面改版时先跑 login.bat 再跑 --inspect 校准选择器。",
+      "fix": "登录失效时双击 D:/programfiles/douyin-spark/登录抖音.vbs 重新扫码（自动上传登录态并检测一次）；运行日志看 GitHub Actions 的 douyin.yml。",
       "run_url": null,
       "platform": "抖音火花"
     },
@@ -549,27 +549,27 @@
       "id": "douyin",
       "name": "抖音火花",
       "emoji": "🔥",
-      "subtitle": "23:30 自动检测 · 续火花（本机定时）",
+      "subtitle": "云端 23:15 自动检测 · 续火花",
       "today_state": "fail",
       "today_text": "今日失败",
       "today": {
         "date": "2027-01-01",
         "ok": false,
         "state": "fail",
-        "summary": "登录失效：需要重新扫码登录（双击 login.bat）",
+        "summary": "登录失效：需要重新扫码登录（双击「登录抖音.vbs」）",
         "rewards": [],
         "balances": [],
         "checks": [
           {
             "label": "火花检测",
             "state": "warn",
-            "detail": "登录失效：需要重新扫码登录（双击 login.bat）"
+            "detail": "登录失效：需要重新扫码登录（双击「登录抖音.vbs」）"
           }
         ],
         "failures": [
           "未登录（页面为扫码登录弹层）"
         ],
-        "run_time": "23:05",
+        "run_time": "23:02",
         "duration_s": null,
         "run_url": null
       },
@@ -583,8 +583,8 @@
         "state": "first",
         "text": "首次记录 · 明天起自动与昨日对比"
       },
-      "schedule_text": "每天 23:30（本机计划任务）",
-      "next_run_at": "2027-01-01 23:30:00",
+      "schedule_text": "每天 23:15 云端触发（23:26 起扫描，23:25~23:59 发送）",
+      "next_run_at": "2027-01-02 23:15:00",
       "days": [
         {
           "date": "2026-12-26",
@@ -648,13 +648,13 @@
           "level": "danger",
           "title": "今日自动续火失败",
           "detail": "未登录（页面为扫码登录弹层）",
-          "fix": "查看本机日志 D:/programfiles/douyin-spark/checkin.log；登录失效时双击 D:/programfiles/douyin-spark/login.bat 重新扫码；页面改版时先跑 login.bat 再跑 --inspect 校准选择器。",
+          "fix": "登录失效时双击 D:/programfiles/douyin-spark/登录抖音.vbs 重新扫码（自动上传登录态并检测一次）；运行日志看 GitHub Actions 的 douyin.yml。",
           "run_url": null
         }
       ],
       "wf_url": null,
       "log_url": null,
-      "footer": "本机计划任务 23:30 · 日志 checkin.log"
+      "footer": "今日暂无运行记录"
     }
   ]
 }

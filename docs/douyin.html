@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抖音火花 · 续火列表面板</title>
+<style>
+  :root{
+    --bg:#0b1120; --panel:#121b30; --panel2:#0f1729; --line:rgba(148,163,184,.16); --line2:rgba(148,163,184,.10);
+    --text:#e9eef8; --muted:#93a4c0; --faint:#64748b;
+    --ok:#34d399; --ok-bg:rgba(52,211,153,.13); --ok-bd:rgba(52,211,153,.34);
+    --warn:#fbbf24; --warn-bg:rgba(251,191,36,.13); --warn-bd:rgba(251,191,36,.36);
+    --down:#f87171; --down-bg:rgba(248,113,113,.14); --down-bd:rgba(248,113,113,.4);
+    --pending:#94a3b8; --pending-bg:rgba(148,163,184,.12);
+    --accent:#818cf8; --accent2:#38bdf8;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(900px 500px at 92% -10%, rgba(129,140,248,.18), transparent 60%),
+      radial-gradient(800px 460px at -8% 10%, rgba(56,189,248,.10), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,-apple-system,sans-serif;
+    font-size:13px; line-height:1.5; -webkit-font-smoothing:antialiased;
+    padding:20px 18px 40px;
+  }
+  a{color:#7dd3fc;text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1280px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:14px}
+  h1{font-size:21px;margin:0;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
+  .sub{color:var(--muted);font-size:12px;margin-top:4px}
+  .head-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .btn{
+    cursor:pointer;border:1px solid var(--line);background:rgba(148,163,184,.10);color:var(--text);
+    padding:6px 12px;border-radius:9px;font-size:12px;transition:.15s;
+  }
+  .btn:hover{background:rgba(148,163,184,.18)}
+  .btn.primary{background:rgba(129,140,248,.22);border-color:rgba(129,140,248,.45)}
+  .btn.primary:hover{background:rgba(129,140,248,.32)}
+  .back{color:var(--muted);font-size:12px}
+  .stamp{color:var(--faint);font-size:11.5px}
+
+  .alerts{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+  .issue{
+    display:flex;gap:10px;align-items:flex-start;padding:10px 13px;border-radius:12px;border:1px solid var(--line);
+    font-size:12.5px;line-height:1.6;
+  }
+  .issue.danger{background:var(--down-bg);border-color:var(--down-bd)}
+  .issue.warn{background:var(--warn-bg);border-color:var(--warn-bd)}
+  .issue.ok{background:var(--ok-bg);border-color:var(--ok-bd)}
+  .issue .i-ic{font-size:14px;line-height:1.3}
+  .issue b{display:block;font-size:13px;margin-bottom:1px}
+
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:12px 0 16px}
+  @media(max-width:900px){.kpis{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{
+    background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
+    border-radius:14px;padding:11px 13px;position:relative;overflow:hidden;
+  }
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:rgba(148,163,184,.35)}
+  .kpi.good::before{background:var(--ok)}
+  .kpi.warn::before{background:var(--warn)}
+  .kpi.bad::before{background:var(--down)}
+  .kpi.primary::before{background:var(--accent)}
+  .kpi .k-lab{color:var(--muted);font-size:12px}
+  .kpi .k-val{font-size:24px;font-weight:700;line-height:1.25;margin-top:2px;font-variant-numeric:tabular-nums}
+  .kpi .k-unit{font-size:12px;font-weight:500;color:var(--muted);margin-left:3px}
+  .kpi.good .k-val{color:var(--ok)} .kpi.warn .k-val{color:var(--warn)} .kpi.bad .k-val{color:var(--down)}
+  .kpi .k-hint{color:var(--faint);font-size:11px;margin-top:1px}
+
+  .panel{
+    background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
+    border-radius:var(--radius);padding:14px 15px;margin-bottom:14px;
+  }
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .panel-title{font-size:14px;font-weight:700}
+  .panel-sub{color:var(--muted);font-size:12px}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;min-width:820px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line2);vertical-align:top;font-size:12.5px}
+  th{color:var(--muted);font-weight:600;font-size:12px;white-space:nowrap;background:rgba(148,163,184,.06)}
+  th:first-child,td:first-child{border-top-left-radius:8px}
+  tbody tr:last-child td{border-bottom:none}
+  tr.dim-row{opacity:.85}
+  td.friend{font-weight:700;font-size:13px;white-space:nowrap}
+  td.detail{color:var(--muted);max-width:360px;line-height:1.55}
+  td.sent-msg{color:var(--text);max-width:220px}
+  .muted{color:var(--faint)}
+
+  .badge-spark{
+    display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:11.5px;
+    border:1px solid transparent;white-space:nowrap;
+  }
+  .badge-spark.lit{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+  .badge-spark.dim{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+  .badge-spark.broken{background:var(--down-bg);color:var(--down);border-color:var(--down-bd)}
+  .badge-spark.none{background:var(--pending-bg);color:var(--muted)}
+  .days-num{font-weight:700;margin-left:6px;font-variant-numeric:tabular-nums}
+  .yn{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11.5px;white-space:nowrap}
+  .yn.yes{background:var(--ok-bg);color:var(--ok)}
+  .yn.no{background:var(--down-bg);color:var(--down)}
+  .yn.unknown{background:var(--pending-bg);color:var(--muted)}
+  .res{display:inline-block;padding:2px 9px;border-radius:7px;font-size:12px;white-space:nowrap;border:1px solid transparent}
+  .res.good{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-bd)}
+  .res.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-bd)}
+  .res.bad{background:var(--down-bg);color:var(--down);border-color:var(--down-bd)}
+
+  .hist{display:flex;flex-direction:column;gap:6px}
+  .hrow{
+    display:grid;grid-template-columns:96px 70px 1fr auto;gap:10px;align-items:center;
+    padding:8px 10px;border:1px solid var(--line2);border-radius:10px;cursor:pointer;background:rgba(148,163,184,.04);
+    transition:.15s;
+  }
+  .hrow:hover{background:rgba(148,163,184,.10)}
+  .hrow.active{border-color:rgba(129,140,248,.55);background:rgba(129,140,248,.12)}
+  .hrow .h-date{font-weight:600;font-variant-numeric:tabular-nums}
+  .hrow .h-nums{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+  .hrow .h-nums b{color:var(--text);font-weight:600}
+  .hrow .h-sum{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media(max-width:700px){.hrow{grid-template-columns:80px 1fr;}.hrow .h-sum{grid-column:1/-1}}
+
+  .rules{color:var(--faint);font-size:11.5px;line-height:1.9;margin-top:4px}
+  .rules code{background:rgba(148,163,184,.12);padding:1px 5px;border-radius:4px;color:var(--muted)}
+  footer{margin-top:18px;text-align:center;color:var(--faint);font-size:11.5px;line-height:1.8}
+  .empty{padding:26px 10px;text-align:center;color:var(--muted)}
+  .spin{display:inline-block;width:11px;height:11px;border:2px solid rgba(148,163,184,.35);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px;margin-right:5px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🔥 抖音火花 · 续火列表</h1>
+      <div class="sub">云端 GitHub Actions 每天 23:15 自动检测 → 23:25~23:59 只对「我今天还没发」的好友私信补发一条</div>
+    </div>
+    <div class="head-right">
+      <a class="back" href="./index.html">← 返回签到数据面板</a>
+      <span class="stamp" id="stamp">加载中…</span>
+      <button class="btn" id="btnRefresh" type="button">↻ 刷新</button>
+    </div>
+  </header>
+
+  <div class="alerts" id="alerts"></div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title" id="dayTitle">今日火花列表</div>
+        <div class="panel-sub" id="daySub">—</div>
+      </div>
+      <div class="panel-sub" id="dayBadge"></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>好友</th>
+            <th>火花状态 · 连续天数</th>
+            <th>今日我发</th>
+            <th>今日对方发</th>
+            <th>结果</th>
+            <th>说明</th>
+            <th>我发出的消息</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="7" class="empty">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">最近记录（点击可切换上方明细）</div>
+        <div class="panel-sub">每天 23:15 云端运行一次，保留 30 天 · 今日 23:15 前显示上一轮结果</div>
+      </div>
+    </div>
+    <div class="hist" id="hist"></div>
+  </div>
+
+  <div class="rules">
+    判定规则：<span class="badge-spark lit" style="padding:0 7px">亮</span> 今天双方都已发 → 已续上；
+    <span class="badge-spark dim" style="padding:0 7px">灰</span> 火花还活着但今天还没完成双向互动（<code>我✗</code> 才补发，<code>我✓</code> 不重复发）；
+    <span class="badge-spark broken" style="padding:0 7px">已断</span> 昨天 24:00 前没完成互动，当天再发也续不回，只记录并提醒；
+    断火后若开启 <code>relight</code> 才会发一条重燃消息（默认关）。
+  </div>
+  <footer>
+    <div>数据来源：<code>status/douyin_streak.json</code>（云端提交）· 页面自带离线快照，在线时自动拉取最新</div>
+    <div id="sourceLine">—</div>
+  </footer>
+</div>
+
+<script id="snapshot-data" type="application/json">{"version":1,"updated_at":"2027-01-01 23:02:15","days":{"2027-01-01":{"date":"2027-01-01","at":"23:02","ok":false,"state":"fail","status":"need_login","summary":"登录失效：需要重新扫码登录（双击「登录抖音.vbs」）","counts":{},"friends":[],"issues":["未登录（页面为扫码登录弹层）"],"error":"未登录（页面为扫码登录弹层）","elapsed_s":10.4,"updated_at":"2027-01-01 23:02:15"}}}</script>
+<script>
+(function(){
+  var REPO = "rongbin153/workbuddy-checkin-public";
+  var RESULT_TEXT = {
+    done: ["已续上（双方都已发）", "good"],
+    waiting_peer: ["我已发 · 等对方", "warn"],
+    sent: ["自动补发成功", "good"],
+    sent_risk: ["已补发 · 对方仍未发", "warn"],
+    broken: ["已断（当天无法续回）", "bad"],
+    relight_sent: ["已断 · 已发重燃", "warn"],
+    send_failed: ["发送失败", "bad"],
+    open_failed: ["打开会话失败", "bad"],
+    skipped_window: ["未发送（时间窗外）", "warn"],
+    skipped_max: ["未发送（超上限）", "warn"],
+    dry_send: ["演练 · 待补发", "warn"],
+    dry_relight_send: ["演练 · 待重燃", "warn"],
+    no_spark: ["无火花", "none"]
+  };
+  var SPARK_TEXT = { lit: "亮 · 已续上", dim: "灰 · 待续", broken: "已断", none: "无火花" };
+  var GOOD_RESULTS = { done: 1, waiting_peer: 1, sent: 1, relight_sent: 1 };
+  var state = { data: null, date: null, source: "", loading: false };
+
+  function esc(v){
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function(ch){
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+  function b64ToText(b64){
+    var bin = atob(String(b64 || "").replace(/\s+/g, ""));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+  function yesNo(v){
+    if (v === true) return '<span class="yn yes">✓ 已发</span>';
+    if (v === false) return '<span class="yn no">✗ 未发</span>';
+    return '<span class="yn unknown">? 未知</span>';
+  }
+  function ymdShort(d){ return String(d || "").slice(5); }
+
+  function sortedDays(){
+    var days = (state.data && state.data.days) || {};
+    return Object.keys(days).sort();
+  }
+  function latestDay(){
+    var keys = sortedDays();
+    return keys.length ? keys[keys.length - 1] : null;
+  }
+  function currentRec(){
+    var days = (state.data && state.data.days) || {};
+    var d = state.date || latestDay();
+    return d ? days[d] : null;
+  }
+
+  function renderAlerts(rec){
+    var box = document.getElementById("alerts");
+    if (!rec) { box.innerHTML = ""; return; }
+    var html = "";
+    if (rec.status === "need_login"){
+      html += '<div class="issue danger"><span class="i-ic">🔒</span><div><b>登录失效 · 需要重新扫码</b>' +
+              '双击本机 <b>D:/programfiles/douyin-spark/登录抖音.vbs</b> 用抖音 App 扫码，扫码后登录态会自动同步到云端并立即检测一次。</div></div>';
+    } else if (rec.state === "fail" || rec.state === "warn" || (rec.issues && rec.issues.length)){
+      html += '<div class="issue ' + (rec.state === "fail" ? "danger" : "warn") + '"><span class="i-ic">' +
+              (rec.state === "fail" ? "✕" : "⚠️") + '</span><div><b>' +
+              (rec.state === "fail" ? "今日续火失败" : "部分会话需关注") + '</b>' +
+              (rec.issues && rec.issues.length ? rec.issues.map(function(x){ return "· " + esc(x); }).join("<br>") : esc(rec.summary || rec.error || "")) +
+              '</div></div>';
+    } else if (rec.status === "ok"){
+      html += '<div class="issue ok"><span class="i-ic">✓</span><div><b>' +
+              (rec.dry_run ? "演练结果（只检测未发送）" : "今日火花已处理完成") + '</b>' + esc(rec.summary || "") + '</div></div>';
+    }
+    box.innerHTML = html;
+  }
+
+  function renderKpis(rec){
+    var box = document.getElementById("kpis");
+    if (!rec){ box.innerHTML = ""; return; }
+    var c = rec.counts || {};
+    var tracked = c.tracked != null ? c.tracked : (rec.friends || []).length;
+    function tile(cls, lab, val, unit, hint){
+      return '<div class="kpi ' + cls + '"><div class="k-lab">' + esc(lab) + '</div>' +
+        '<div class="k-val">' + esc(val) + (unit ? '<span class="k-unit">' + esc(unit) + '</span>' : '') + '</div>' +
+        (hint ? '<div class="k-hint">' + esc(hint) + '</div>' : '') + '</div>';
+    }
+    box.innerHTML =
+      tile("primary", "火花总数", tracked, "人", "当前有火花标识的会话") +
+      tile("good", "今日已续上", c.kept || 0, "人", "今天双方都已发") +
+      tile("warn", "自动补发", c.sent || 0, "条", "只补「我没发」的会话") +
+      tile("warn", "我已发 · 等对方", c.waiting || 0, "人", "不重复发，等对方回") +
+      tile("bad", "已断", c.broken || 0, "人", "昨天没完成互动") +
+      tile("bad", "发送失败", c.failed || 0, "人", "需人工查看");
+  }
+
+  function renderTable(rec){
+    var tbody = document.getElementById("tbody");
+    var title = document.getElementById("dayTitle");
+    var sub = document.getElementById("daySub");
+    var badge = document.getElementById("dayBadge");
+    if (!state.data){
+      title.textContent = "今日火花列表";
+      sub.textContent = "暂无数据";
+      badge.innerHTML = "";
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">还没有火花数据：等待云端首次运行（或先双击「登录抖音.vbs」扫码检测一次）</td></tr>';
+      return;
+    }
+    if (!rec){
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">该日期没有记录</td></tr>';
+      return;
+    }
+    var isLatest = rec.date === latestDay();
+    title.textContent = (isLatest ? "最新火花列表 · " : "火花列表 · ") + rec.date + (rec.dry_run ? "（演练）" : "");
+    sub.textContent = "运行时间 " + (rec.date || "") + " " + (rec.at || "") + " · " + (rec.summary || "");
+    badge.innerHTML = '<span class="res ' + (rec.state === "ok" ? "good" : (rec.state === "warn" ? "warn" : (rec.state === "fail" ? "bad" : "warn"))) + '">' +
+      esc(rec.state === "ok" ? "成功" : (rec.state === "warn" ? "部分需关注" : (rec.state === "fail" ? "失败" : "记录"))) + '</span>';
+
+    var friends = rec.friends || [];
+    if (!friends.length){
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">' +
+        esc(rec.status === "need_login" ? "登录失效，未检测到好友（重新扫码登录即可）" : "没有检测到有火花的好友") + '</td></tr>';
+      return;
+    }
+    var rows = friends.slice().sort(function(a, b){
+      var order = { broken: 0, send_failed: 1, open_failed: 1, sent_risk: 2, dry_send: 2, dim: 3, lit: 4 };
+      var ra = (a.result === "broken" ? 0 : (a.result === "send_failed" || a.result === "open_failed" ? 1 : (a.result === "sent_risk" || a.result === "dry_send" ? 2 : (a.spark === "dim" ? 3 : 4))));
+      var rb = (b.result === "broken" ? 0 : (b.result === "send_failed" || b.result === "open_failed" ? 1 : (b.result === "sent_risk" || b.result === "dry_send" ? 2 : (b.spark === "dim" ? 3 : 4))));
+      if (ra !== rb) return ra - rb;
+      return (b.days || 0) - (a.days || 0);
+    });
+    tbody.innerHTML = rows.map(function(f){
+      var sp = ["lit", "dim", "broken", "none"].indexOf(f.spark) >= 0 ? f.spark : "none";
+      var rt = RESULT_TEXT[f.result] || [f.result || "—", "warn"];
+      return '<tr>' +
+        '<td class="friend">' + esc(f.name || "") + '</td>' +
+        '<td><span class="badge-spark ' + sp + '">' + esc(SPARK_TEXT[sp]) + '</span><span class="days-num">' + esc(f.days || 0) + ' 天</span></td>' +
+        '<td>' + yesNo(f.me_today) + '</td>' +
+        '<td>' + yesNo(f.peer_today) + '</td>' +
+        '<td><span class="res ' + rt[1] + '">' + esc(rt[0]) + '</span></td>' +
+        '<td class="detail">' + esc(f.detail || "") + '</td>' +
+        '<td class="sent-msg">' + (f.sent_text ? "「" + esc(f.sent_text) + "」" : '<span class="muted">—</span>') + '</td>' +
+        '</tr>';
+    }).join("");
+  }
+
+  function renderHist(){
+    var box = document.getElementById("hist");
+    var keys = sortedDays().reverse();
+    if (!keys.length){
+      box.innerHTML = '<div class="empty">暂无历史记录</div>';
+      return;
+    }
+    var cur = state.date || latestDay();
+    box.innerHTML = keys.map(function(d){
+      var r = (state.data.days || {})[d] || {};
+      var c = r.counts || {};
+      var stCls = r.state === "ok" ? "good" : (r.state === "warn" ? "warn" : (r.state === "fail" ? "bad" : "warn"));
+      var stTxt = r.state === "ok" ? "成功" : (r.state === "warn" ? "需关注" : (r.state === "fail" ? "失败" : "记录"));
+      return '<div class="hrow' + (d === cur ? " active" : "") + '" data-date="' + esc(d) + '">' +
+        '<div class="h-date">' + esc(d) + '</div>' +
+        '<div><span class="res ' + stCls + '" style="padding:1px 8px">' + stTxt + '</span></div>' +
+        '<div class="h-nums">' +
+          '<span>火花 <b>' + esc(c.tracked != null ? c.tracked : (r.friends || []).length) + '</b></span>' +
+          '<span>已续 <b>' + esc(c.kept || 0) + '</b></span>' +
+          '<span>补发 <b>' + esc(c.sent || 0) + '</b></span>' +
+          '<span>等对方 <b>' + esc(c.waiting || 0) + '</b></span>' +
+          '<span>已断 <b>' + esc(c.broken || 0) + '</b></span>' +
+          (c.failed ? '<span>失败 <b>' + esc(c.failed) + '</b></span>' : '') +
+        '</div>' +
+        '<div class="h-sum">' + esc(r.summary || r.error || "") + '</div>' +
+        '</div>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".hrow"), function(el){
+      el.addEventListener("click", function(){
+        state.date = el.getAttribute("data-date");
+        renderAll();
+      });
+    });
+  }
+
+  function renderStamp(){
+    var st = document.getElementById("stamp");
+    var src = document.getElementById("sourceLine");
+    var keys = sortedDays();
+    var last = keys.length ? keys[keys.length - 1] : null;
+    st.innerHTML = state.loading ? '<span class="spin"></span>拉取中…' : ("更新于 " + (state.data && state.data.updated_at ? state.data.updated_at : "—"));
+    src.textContent = (last ? ("最新记录：" + last + " · 数据来源：" + (state.source || "快照") + " · 每日 23:15 云端运行") : "暂无记录");
+  }
+
+  function renderAll(){
+    var rec = currentRec();
+    renderStamp();
+    renderAlerts(rec);
+    renderKpis(rec);
+    renderTable(rec);
+    renderHist();
+  }
+
+  function loadSnapshot(){
+    try{
+      var el = document.getElementById("snapshot-data");
+      var txt = (el && el.textContent || "").trim();
+      if (txt && txt !== "{}"){
+        var obj = JSON.parse(txt);
+        if (obj && obj.days && Object.keys(obj.days).length){
+          state.data = obj;
+          state.source = "内嵌快照";
+          return true;
+        }
+      }
+    }catch(e){}
+    return false;
+  }
+
+  function fetchLatest(){
+    state.loading = true;
+    renderStamp();
+    var url = "https://api.github.com/repos/" + REPO + "/contents/status/douyin_streak.json?ref=main&t=" + Date.now();
+    fetch(url, { cache: "no-store", headers: { "Accept": "application/vnd.github+json" } })
+      .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function(j){
+        var data = JSON.parse(b64ToText(j.content));
+        if (data && data.days){
+          state.data = data;
+          state.source = "GitHub 实时";
+        }
+      })
+      .catch(function(err){
+        state.source = state.data ? (state.source + "（在线拉取失败：" + err.message + "）") : "";
+      })
+      .then(function(){
+        state.loading = false;
+        var keys = sortedDays();
+        if (!state.date || keys.indexOf(state.date) < 0) state.date = latestDay();
+        renderAll();
+      });
+  }
+
+  document.getElementById("btnRefresh").addEventListener("click", function(){ fetchLatest(); });
+
+  loadSnapshot();
+  if (state.data) state.date = latestDay();
+  renderAll();
+  fetchLatest();
+})();
+</script>
+</body>
+</html>

@@ -84,14 +84,14 @@ PLATFORMS = [
         "id": "douyin",
         "name": "抖音火花",
         "emoji": "\U0001f525",
-        "subtitle": "23:30 自动检测 · 续火花（本机定时）",
-        "workflow_file": "",
-        "schedule_text": "每天 23:30（本机计划任务）",
-        "schedule_points": [(23, 30)],
-        "credential_name": "",
-        "credential_ttl": 0,
-        "credential_note": "抖音网页版登录态保存在 D:/programfiles/douyin-spark/profile（runtime/cookies.json 备份）；失效后双击 D:/programfiles/douyin-spark/login.bat 重新扫码。",
-        "fix": "查看本机日志 D:/programfiles/douyin-spark/checkin.log；登录失效时双击 D:/programfiles/douyin-spark/login.bat 重新扫码；页面改版时先跑 login.bat 再跑 --inspect 校准选择器。",
+        "subtitle": "云端 23:15 自动检测 · 续火花",
+        "workflow_file": "douyin.yml",
+        "schedule_text": "每天 23:15 云端触发（23:26 起扫描，23:25~23:59 发送）",
+        "schedule_points": [(23, 15)],
+        "credential_name": "DOUYIN_STORAGE_B64",
+        "credential_ttl": 45,
+        "credential_note": "抖音网页版登录态（storage_state）加密存放在仓库 Secret DOUYIN_STORAGE_B64；失效后双击 D:/programfiles/douyin-spark/登录抖音.vbs，用抖音 App 扫码，登录态会自动上传云端。",
+        "fix": "登录失效时双击 D:/programfiles/douyin-spark/登录抖音.vbs 重新扫码（自动上传登录态并检测一次）；运行日志看 GitHub Actions 的 douyin.yml。",
     },
 ]
 
@@ -679,7 +679,7 @@ def douyin_state(rec: dict) -> str:
 def build_douyin(today: str, dy_days: dict) -> dict:
     rec = dy_days.get(today)
     if not isinstance(rec, dict):
-        return empty_daily(today, "今日待运行（计划 23:30）")
+        return empty_daily(today, "今日待运行（计划 23:15 云端）")
     state = douyin_state(rec)
     counts = rec.get("counts") if isinstance(rec.get("counts"), dict) else {}
     friends = rec.get("friends") if isinstance(rec.get("friends"), list) else []
@@ -787,7 +787,7 @@ def main() -> int:
     # 2) GitHub Actions 运行记录
     runs_by_wf = {}
     wf_meta = {}
-    for wf_file in ("checkin.yml", "checkinhub.yml"):
+    for wf_file in ("checkin.yml", "checkinhub.yml", "douyin.yml"):
         try:
             data = api(token, "/repos/%s/actions/workflows/%s/runs?per_page=30" % (repo, wf_file))
             runs_by_wf[wf_file] = data.get("workflow_runs", [])
@@ -867,13 +867,21 @@ def main() -> int:
     hub_state = build_platforms_today()
     db_daily = build_doubao(today, db_days)
     dy_daily = build_douyin(today, dy_days)
+    dy_run = None
+    for _r in runs_by_wf.get("douyin.yml", []):
+        try:
+            if bj_date(_r["created_at"]) == today:
+                dy_run = run_meta(_r)
+                break
+        except Exception:
+            continue
 
     daily_map = {
         "workbuddy": (wb_daily, wb_meta),
         "netease": hub_state["netease"],
         "bilibili": hub_state["bilibili"],
         "doubao": (db_daily, None),
-        "douyin": (dy_daily, None),
+        "douyin": (dy_daily, dy_run),
     }
 
     # 5) 写入今日结果到历史（待运行不覆盖）
@@ -999,9 +1007,6 @@ def main() -> int:
         if pid == "doubao":
             log_url = None
             footer = "本机计划任务 08:00 · 日志 checkin.log"
-        elif pid == "douyin":
-            log_url = None
-            footer = "本机计划任务 23:30 · 日志 checkin.log"
         else:
             log_url = (run_info or {}).get("url") or run_url
             if run_info:
