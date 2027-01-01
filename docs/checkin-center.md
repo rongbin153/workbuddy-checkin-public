@@ -1,6 +1,6 @@
 # Checkin Center（统一云端签到仓库）
 
-本仓库是 `rongbin153` 的统一云端签到中心，所有平台都跑在 GitHub Actions 上，电脑关机不影响。
+本仓库是 `rongbin153` 的统一云端签到中心。WorkBuddy、网易云、B站跑在 GitHub Actions 上（电脑关机不影响）；豆包每日签到自 2027-01-01 起改为本机 Windows 计划任务（活动页只认电脑版客户端 UA，且 1 月 15 日下线）。
 
 ## 工作流与平台
 
@@ -8,7 +8,8 @@
 | --- | --- | --- | --- | --- |
 | `.github/workflows/checkin.yml` | WorkBuddy 每日自动签到与成长中心 | WorkBuddy 积分 + 小小熊旅游 | `15 0,4,8,12,16 * * *` | 00:15 / 08:15 / 12:15 / 16:15 / 20:15 |
 | `.github/workflows/checkinhub.yml` | CheckinHub 每日签到（网易云 / B站） | 网易云音乐（乐签 + 会员成长任务 + 云贝签到/任务，已关闭听歌打卡、免费听、小众听歌）、B站（大会员签到 + 经验任务，已关闭投币与粉丝牌点亮） | `0 4 * * *` | 12:00 |
-| `.github/workflows/doubaowork.yml` | 豆包每日签到（豆包工作 / 天天领额度） | 豆包每日签到（只需网页 Cookie，自动发现活动） | `10 16 * * *` | 00:10 |
+| 本机计划任务 `DoubaoDailyCheckin`（`D:/programfiles/doubao-checkin/run_daily.py`） | 豆包每日签到（豆包工作 / 天天领额度） | 豆包每日签到 +200 额度（Playwright 驱动系统 Edge 无头 + 网页 Cookie 点「立即签到」） | 本机 | 每天 09:30 + 登录补跑 |
+| `.github/workflows/doubaowork.yml` | 豆包每日签到（备用，已由本机计划任务取代） | 豆包每日签到（云端出口/签名限制，保留但不再依赖） | `10 16 * * *` | 00:10 |
 
 ## Secrets 清单
 
@@ -18,7 +19,7 @@
 | `WB_DOMAIN` | WorkBuddy | `www.workbuddy.cn` |
 | `BILIBILI_ACCOUNTS` | B站 | 每行一个账号：`SESSDATA=值; bili_jct=值` |
 | `NETEASE_ACCOUNTS` | 网易云 | 每行一个账号：`MUSIC_U=值; __csrf=值`（可选 `\|歌单ID`） |
-| `DOUBAOWORK_COOKIE` | 豆包 | 浏览器 doubao.com 的 Cookie 整行（必须含 `sessionid` 或 `sessionid_ss`） |
+| `DOUBAOWORK_COOKIE` | 豆包（备用） | 浏览器 doubao.com 的 Cookie 整行（必须含 `sessionid` 或 `sessionid_ss`）；本机方案改用 `D:/programfiles/doubao-checkin/cookie.txt`，此 Secret 可留空 |
 | `SERVERCHAN_SENDKEY` | 全部 | Server酱 SendKey（可选）：每日汇总 + 失效提醒到微信 |
 
 ## Variables（可选，Settings → Secrets and variables → Actions → Variables）
@@ -67,11 +68,22 @@
 
 以上任务变为 `missionStatus=100` 后，由 `vip_reward()` 的 `/vip/growthpoint/getall` 统一入账（2027-01-01 实测到账 +8：领取福利券 +2、浏览活动页面 +2、任务获取 +2、查看 AI 调音大师 +2；当天成长值 370→381，今日成长值 +23）。浏览类任务的服务端结算有延迟（约 1～2 轮运行后生效），未完成项次日会继续自动重试。
 
+## 豆包「天天领额度」（2027-01-01 起：本机计划任务）
+
+- 活动页：`https://www.doubao.com/pc/agent-explore`（页面提示 1 月 15 日下线），每日签到 +200 额度，周一翻倍。
+- 活动页只认官方电脑客户端：UA 需带 `SamanthaDoubao` 子串（脚本用 `SamanthaDoubaoWork/2.39.12`），否则提示「仅支持在豆包电脑版参与」。
+- 实测（2027-01-01）：网页 Cookie + 客户端 UA，Playwright 驱动系统 Edge 无头打开活动页 → 点「立即签到」→ `POST /alice/ug/campaign/landing/checkin` 返回 `{"checked_in":true,"reward_amount":200,"continuous_days":1,"idempotent":false}` → 到账 +200 额度（累计获得额度 2400 点）。
+- 幂等判据：签到后重开页面 → 「每日签到」卡片在而「立即签到」按钮消失（页面无「已签到」字样）；脚本点击后会重载页面复核一次。
+- 部署：`D:/programfiles/doubao-checkin/`（`run_daily.py` 包装 + `doubaowork_daily.py` + `cookie.txt`）；Windows 计划任务 `DoubaoDailyCheckin`：每天 09:30 + 每次登录触发（错过开机自动补跑），日志 `checkin.log`，截图 `screenshots/`。
+- Cookie 过期（数周）：浏览器登录 doubao.com → F12 复制整行 Cookie（含 `sessionid`）覆盖 `cookie.txt` 即可。
+- 脚本改动（同步在 `doubaowork/doubaowork_daily.py`）：`DOUBAOWORK_BROWSER_CHANNEL=msedge` 复用系统 Edge（无需下载 Chromium）；首屏轮询等待（页面 SSR 需 10 秒以上才有内容）；点击后重载复核。
+- 活动 1 月 15 日下线后脚本会返回 unknown（找不到签到按钮），届时停用计划任务即可。
+
 ## 维护
 
 - 失效提醒：配置 `SERVERCHAN_SENDKEY` 后，WorkBuddy 令牌/Cookie 失效会推送到微信；未配置时可看 Actions 失败邮件与运行摘要。
 - WorkBuddy 长效令牌约 60 天过期：在本机重新登录 WorkBuddy 后运行 `python scripts/sync_token_to_github.py --repo rongbin153/workbuddy-checkin-public`。
-- 网易云 Cookie 约两周过期；B站 Cookie 数周至数月；豆包 Cookie 数周。失效时按 README 重新复制并更新对应 Secret。
+- 网易云 Cookie 约两周过期；B站 Cookie 数周至数月；豆包 Cookie 数周（覆盖本机 `D:/programfiles/doubao-checkin/cookie.txt`）。失效时重新复制并更新对应位置。
 - 仓库连续 60 天无提交会被 GitHub 暂停 schedule：触发一次空提交或手动 Run workflow 即可恢复。
 
 ## 监控面板（数据面板）
@@ -80,7 +92,7 @@
 - 本地版：`dashboard/index.html`（双击用浏览器打开；内嵌离线快照，打开时自动从 GitHub 拉取最新 `status/status.json`）
 - 数据链路：`.github/workflows/monitor.yml` 每 2 小时（北京时间偶数整点）运行 `scripts/collect_status.py`，解析各平台最近一次成功运行的日志并生成 `status/status.json` 后自动提交回仓库；面板读取该文件渲染。
 - 面板内容：每个平台最近运行 / 下次预计 / 指标（WorkBuddy 积分余额、网易云云贝、B站经验等）/ 检查项 / 待人工活动 / 凭据有效期进度条 / 最近 8 次运行历史；最近一次失败、超过 24 小时无成功记录、凭据剩余不足 7 天时在顶部用红色或黄色提示并附「解决办法」。
-- 豆包当前在面板中标记为「已搁置」（活动页要求官方电脑客户端且将于 1 月 15 日下线）。
+- 豆包卡片显示「本机定时」：已改为本机计划任务签到（见上），面板展示 2027-01-01 实测结果与日志路径；活动 1 月 15 日下线。
 
 ## 来源与许可
 

@@ -1939,6 +1939,8 @@ def browser_checkin(
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             headless=headless,
+            # 默认用 Playwright 自带 Chromium；本机没装时可用 DOUBAOWORK_BROWSER_CHANNEL=msedge/chrome 复用系统浏览器
+            channel=(os.getenv("DOUBAOWORK_BROWSER_CHANNEL", "").strip() or None),
             args=[
                 "--no-sandbox",
                 "--disable-dev-shm-usage",
@@ -1976,9 +1978,20 @@ def browser_checkin(
             if not opened:
                 outcome.update(status="network", message="活动页打不开（重试后仍失败）")
                 return outcome
-            page.wait_for_timeout(3500)
-
-            body = page.inner_text("body")
+            # 页面是 SSR + 前端 hydrate，部分网络下首屏要 10s 以上才有内容；
+            # 固定等 3.5s 会拿到白屏并误判「找不到按钮」，这里轮询等到签到区域出现（最多 40s）
+            body = ""
+            ready_deadline = _time.time() + 40.0
+            while _time.time() < ready_deadline:
+                try:
+                    body = page.inner_text("body")
+                except Exception:
+                    body = ""
+                if ("每日签到" in body or "立即签到" in body
+                        or any(m in body for m in BROWSER_ALREADY_TEXTS)
+                        or any(m in body for m in BROWSER_CLIENT_ONLY_TEXTS)):
+                    break
+                page.wait_for_timeout(500)
 
             # 平台拦截：只认客户端
             for marker in BROWSER_CLIENT_ONLY_TEXTS:
@@ -2024,6 +2037,23 @@ def browser_checkin(
             elif any(m in after for m in BROWSER_SUCCESS_TEXTS):
                 outcome.update(status="claimed", message="已点击「%s」，页面出现成功标志" % clicked)
             else:
+                # 点击已把签到请求发出去，但 SSR 首屏文案不会自己刷新按钮：
+                # 重载页面用幂等判据复核一次（2027-01-01 实测：签到成功后重载 → 无「立即签到」）
+                try:
+                    page.reload(wait_until="domcontentloaded", timeout=30000)
+                    after2 = ""
+                    reload_deadline = _time.time() + 30.0
+                    while _time.time() < reload_deadline:
+                        after2 = page.inner_text("body")
+                        if "每日签到" in after2 or "立即签到" in after2:
+                            break
+                        page.wait_for_timeout(500)
+                    if "每日签到" in after2 and "立即签到" not in after2:
+                        outcome.update(status="claimed",
+                                       message="已点击「%s」，重载复核按钮已消失 → 签到成功" % clicked)
+                        return outcome
+                except Exception:
+                    pass
                 outcome.update(status="clicked", message="已点击「%s」，结果待确认" % clicked)
         finally:
             try:

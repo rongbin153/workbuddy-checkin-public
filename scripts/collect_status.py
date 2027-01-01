@@ -62,13 +62,13 @@ PLATFORMS = [
         "id": "doubao",
         "name": "豆包",
         "emoji": "\U0001f4ac",
-        "subtitle": "每日签到领额度（已搁置）",
+        "subtitle": "每日签到领额度（本机定时）",
         "workflow_file": "doubaowork.yml",
-        "schedule_text": "每天 00:10（北京时间，已搁置）",
-        "schedule_points": [(0, 10)],
-        "credential_name": "DOUBAOWORK_COOKIE",
+        "schedule_text": "每天 09:30 + 登录补跑（本机计划任务 DoubaoDailyCheckin）",
+        "schedule_points": [(9, 30)],
+        "credential_name": "D:/programfiles/doubao-checkin/cookie.txt",
         "credential_ttl": 30,
-        "credential_note": "豆包网页 Cookie。当前方案被官方活动页拦截，等后续改用电脑客户端/新入口后再处理。",
+        "credential_note": "豆包网页 Cookie（本机文件 cookie.txt，含 sessionid/sessionid_ss）。过期后浏览器重新登录 doubao.com 复制整行覆盖。",
     },
 ]
 
@@ -634,30 +634,32 @@ def main() -> int:
     })
     all_alerts += [dict(a, platform="B站") for a in bl_alerts]
 
-    # ---------------- 豆包（已搁置） ----------------
+    # ---------------- 豆包（2027-01-01 起：本机计划任务） ----------------
     db_runs = runs_by_wf.get("doubaowork.yml", [])
     db_latest, db_metric_run = pick_metric_run(db_runs)
-    db_cred = cred_for(PLATFORMS[3])
     db_alerts = [{
-        "level": "info", "title": "豆包签到已搁置",
-        "detail": "云端识别到「每日签到 +200 额度」任务，但活动页要求官方电脑客户端，网页/脚本领取被活动端拒绝（页面提示“签到失败，请稍后重试”），且活动页将于 1 月 15 日下线。",
-        "fix": "按你的决定先不处理；后续可改用电脑版客户端方案或等豆包换新入口。",
+        "level": "info", "title": "豆包签到：已改本机定时",
+        "detail": "2027-01-01 起改由本机 Windows 计划任务 DoubaoDailyCheckin 完成（D:/programfiles/doubao-checkin/，每天 09:30 + 登录补跑；Playwright 驱动系统 Edge 打开活动页点「立即签到」）。2027-01-01 首次实测已领 +200 额度、连签 1 天。",
+        "fix": "活动页 1 月 15 日下线；若日志报登录失效/找不到按钮，在浏览器重新登录 doubao.com 复制 Cookie 覆盖 D:/programfiles/doubao-checkin/cookie.txt。",
         "run_url": db_latest.get("url") if db_latest else None,
     }]
     platforms.append({
-        "id": "doubao", "name": "豆包", "emoji": "\U0001f4ac", "subtitle": "每日签到领额度（已搁置）",
-        "status": "paused", "status_text": "已搁置",
+        "id": "doubao", "name": "豆包", "emoji": "\U0001f4ac", "subtitle": "每日签到领额度（本机定时）",
+        "status": "ok", "status_text": "本机定时",
         "workflow": {"file": "doubaowork.yml", "name": (wf_meta.get("doubaowork.yml") or {}).get("name"), "url": (wf_meta.get("doubaowork.yml") or {}).get("url")},
         "schedule_text": PLATFORMS[3]["schedule_text"], "next_run_at": "",
         "last_run": db_latest or None, "metric_run_id": db_metric_run["id"] if db_metric_run else None,
         "metrics": [
-            {"label": "可领额度", "value": "200", "unit": "额度", "tone": "muted"},
-            {"label": "当前状态", "value": "待定", "unit": "", "tone": "muted"},
+            {"label": "每日额度", "value": "200", "unit": "额度", "tone": "ok"},
+            {"label": "最近实测", "value": "+200", "unit": "2027-01-01", "tone": "ok"},
             {"label": "活动页", "value": "1/15", "unit": "下线", "tone": "muted"},
         ],
-        "checks": [{"label": "方案状态", "state": "info", "detail": "已搁置，等你后续决定（电脑客户端方案 / 换新入口）"}],
-        "todos": [], "credential": db_cred, "history": history(db_runs), "alerts": db_alerts,
-        "run_note": "工作流仍会定时运行，但当前无法真正签到成功，可忽略其 success 结果。",
+        "checks": [
+            {"label": "本机计划任务", "state": "ok", "detail": "DoubaoDailyCheckin：每天 09:30 + 登录补跑 → 2027-01-01 已领 +200 额度（连签 1 天）"},
+            {"label": "运行日志", "state": "info", "detail": "D:/programfiles/doubao-checkin/checkin.log"},
+        ],
+        "todos": [], "credential": {"label": ""}, "history": history(db_runs), "alerts": db_alerts,
+        "run_note": "已改本机计划任务签到（Edge 无头 + 网页 Cookie）；云端 doubaowork.yml 保留仅作备用。",
     })
     all_alerts += [dict(a, platform="豆包") for a in db_alerts]
 
