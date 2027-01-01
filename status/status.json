@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "generated_at": "2027-01-01 22:04:54",
-  "generated_at_iso": "2027-01-01T22:04:54.680244+08:00",
+  "generated_at": "2027-01-01 23:02:43",
+  "generated_at_iso": "2027-01-01T23:02:43.763652+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "today": "2027-01-01",
@@ -75,7 +75,7 @@
           {
             "label": "待手动活动",
             "state": "info",
-            "detail": "6 项需真人操作（体验「媒体工作助理」专家、体验「采访素材整理」技能 等，不影响自动签到）"
+            "detail": "3 项需真人操作（体验「媒体工作助理」专家、体验「采访素材整理」技能 等，不影响自动签到）"
           }
         ],
         "failures": [],
