@@ -1,0 +1,18 @@
+{
+ "version": 1,
+ "updated_at": "2027-01-01 16:04:04",
+ "days": {
+  "2027-01-01": {
+   "date": "2027-01-01",
+   "ok": true,
+   "state": "ok",
+   "status": "already",
+   "reward": 200,
+   "streak": 1,
+   "message": "签到成功，+200 额度",
+   "at": "16:04",
+   "updated_at": "2027-01-01 16:04:04",
+   "raw_message": "「每日签到」在而「立即签到」不在 → 今日已签"
+  }
+ }
+}
