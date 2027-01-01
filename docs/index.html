@@ -166,16 +166,17 @@
   .dygrp.sent{background:rgba(56,189,248,.07);border-color:rgba(56,189,248,.24)}
   .dygrp.relight{background:rgba(251,146,60,.08);border-color:rgba(251,146,60,.30)}
   .dygrp.broken,.dygrp.fail{background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.28)}
-  .dylist{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:4px;padding:2px 7px 8px}
-  .dyitem{min-width:0;display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:7px;
-    background:rgba(15,23,42,.58);border:1px solid var(--line2);line-height:1.35}
+  .dylist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:2px 7px 8px}
+  @media(max-width:560px){.dylist{grid-template-columns:1fr}}
+  .dyitem{min-width:0;padding:5px 8px;border-radius:7px;background:rgba(15,23,42,.58);border:1px solid var(--line2)}
+  .dyitem .t1{display:flex;align-items:baseline;gap:4px;min-width:0}
   .dyitem .n{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:11.5px}
   .dyitem .rl{flex:none;color:#fdba74;font-size:9.5px;font-weight:700;padding:0 4px;border-radius:5px;
     background:rgba(251,146,60,.14);border:1px solid rgba(251,146,60,.32);line-height:1.6;white-space:nowrap}
-  .dyitem .d{flex:none;color:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .dyitem .fl{flex:none;margin-left:auto;display:flex;gap:4px;font-size:10px;white-space:nowrap}
-  .dyitem .fl .y{color:var(--ok)} .dyitem .fl .no{color:var(--down)} .dyitem .fl .u{color:var(--faint)}
-  .dyitem .fl .note{color:var(--muted);font-size:9.5px}
+  .dyitem .d{flex:none;margin-left:auto;color:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .dyitem .t2{display:flex;gap:6px;margin-top:1px;font-size:10.5px;white-space:nowrap}
+  .dyitem .t2 .y{color:var(--ok)} .dyitem .t2 .no{color:var(--down)} .dyitem .t2 .u{color:var(--faint)}
+  .dyitem .t2 .note{color:var(--muted);font-size:10px;overflow:hidden;text-overflow:ellipsis}
   .dyprev{font-size:11px;color:var(--muted);padding:2px 2px 0}
   .dyprev b{color:var(--text);font-weight:600}
 
@@ -353,9 +354,9 @@
         var dayTxt = it.days ? (it.days + '天') : (isRel ? '' : '—');
         var note = it.note ? '<span class="note">' + esc(it.note) + '</span>' : '';
         html += '<div class="dyitem" title="' + esc((it.name || '') + (relTxt ? ' · ' + relTxt : '') + ' · 火花 ' + (it.days || 0) + ' 天' + (it.me === true ? ' · 我已发' : '') + (it.peer === true ? ' · 对方已发' : '')) + '">' +
-          '<span class="n">' + esc(it.name) + '</span>' + relHtml +
-          (dayTxt ? '<span class="d">' + esc(dayTxt) + '</span>' : '') +
-          '<span class="fl">' + dyFlag("我", it.me) + dyFlag("对方", it.peer) + note + '</span></div>';
+          '<div class="t1"><span class="n">' + esc(it.name) + '</span>' + relHtml +
+          (dayTxt ? '<span class="d">' + esc(dayTxt) + '</span>' : '') + '</div>' +
+          '<div class="t2">' + dyFlag("我", it.me) + dyFlag("对方", it.peer) + note + '</div></div>';
       });
       html += '</div></details>';
     });
