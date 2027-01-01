@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated_at": "2027-01-01 23:26:49",
+ "updated_at": "2027-01-01 23:42:08",
  "days": {
   "2027-01-01": {
    "workbuddy": {
@@ -14,7 +14,7 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-01 23:26:49"
+    "updated_at": "2027-01-01 23:42:08"
    },
    "netease": {
     "ok": false,
@@ -32,7 +32,7 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-01 23:26:49"
+    "updated_at": "2027-01-01 23:42:08"
    },
    "bilibili": {
     "ok": true,
@@ -45,7 +45,7 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-01 23:26:49"
+    "updated_at": "2027-01-01 23:42:08"
    },
    "doubao": {
     "ok": true,
@@ -58,14 +58,30 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-01 23:26:49"
+    "updated_at": "2027-01-01 23:42:08"
    },
    "douyin": {
     "ok": false,
-    "state": "fail",
-    "summary": "登录失效：需要重新扫码登录（双击 D:/programfiles/douyin-spark/登录抖音.vbs）",
-    "rewards": [],
-    "updated_at": "2027-01-01 23:26:49"
+    "state": "warn",
+    "summary": "已续 23 · 我新发 0 · 等对方 0 · 已断 4",
+    "rewards": [
+     {
+      "label": "今日已续",
+      "value": "23",
+      "unit": "人"
+     },
+     {
+      "label": "自动补发",
+      "value": "0",
+      "unit": "条"
+     },
+     {
+      "label": "火花总数",
+      "value": "27",
+      "unit": "个"
+     }
+    ],
+    "updated_at": "2027-01-01 23:42:08"
    }
   }
  }

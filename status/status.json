@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "generated_at": "2027-01-01 23:26:49",
-  "generated_at_iso": "2027-01-01T23:26:49.095950+08:00",
+  "generated_at": "2027-01-01 23:42:08",
+  "generated_at_iso": "2027-01-01T23:42:08.241948+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "today": "2027-01-01",
@@ -13,18 +13,10 @@
     "today_pending": 0,
     "yesterday_ok": 0,
     "yesterday_issue": 0,
-    "alerts_danger": 1,
-    "alerts_warn": 1
+    "alerts_danger": 0,
+    "alerts_warn": 2
   },
   "alerts": [
-    {
-      "level": "danger",
-      "title": "今日自动续火失败",
-      "detail": "未登录（页面为扫码登录弹层）",
-      "fix": "登录失效时双击 D:/programfiles/douyin-spark/登录抖音.vbs 重新扫码（自动上传登录态并检测一次）；运行日志看 GitHub Actions 的 douyin.yml。",
-      "run_url": null,
-      "platform": "抖音火花"
-    },
     {
       "level": "warn",
       "title": "今日部分失败",
@@ -32,6 +24,14 @@
       "fix": "打开运行日志查看失败项；Cookie 失效时重新登录网页版复制整行 Cookie 更新 Secret NETEASE_ACCOUNTS。",
       "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53102859319",
       "platform": "网易云音乐"
+    },
+    {
+      "level": "warn",
+      "title": "火花已断 / 需关注",
+      "detail": "冯昊哲：火花已断；今日我已发过（单独发无法当天续回）（最后一条：我，我今日已发，对方今日已发）；朱雪冰：火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）；锦翊：火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）；陈政宇：火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）",
+      "fix": "登录失效时双击 D:/programfiles/douyin-spark/登录抖音.vbs 重新扫码（自动上传登录态并检测一次）；运行日志看 GitHub Actions 的 douyin.yml。",
+      "run_url": null,
+      "platform": "抖音火花"
     }
   ],
   "platforms": [
@@ -550,26 +550,108 @@
       "name": "抖音火花",
       "emoji": "🔥",
       "subtitle": "云端 23:15 自动检测 · 续火花",
-      "today_state": "fail",
-      "today_text": "今日失败",
+      "today_state": "warn",
+      "today_text": "部分失败",
       "today": {
         "date": "2027-01-01",
         "ok": false,
-        "state": "fail",
-        "summary": "登录失效：需要重新扫码登录（双击 D:/programfiles/douyin-spark/登录抖音.vbs）",
-        "rewards": [],
+        "state": "warn",
+        "summary": "已续 23 · 我新发 0 · 等对方 0 · 已断 4",
+        "rewards": [
+          {
+            "label": "今日已续",
+            "value": "23",
+            "unit": "人",
+            "tone": "good"
+          },
+          {
+            "label": "自动补发",
+            "value": "0",
+            "unit": "条",
+            "tone": "primary"
+          },
+          {
+            "label": "火花总数",
+            "value": "27",
+            "unit": "个",
+            "tone": "normal"
+          }
+        ],
         "balances": [],
         "checks": [
           {
-            "label": "火花检测",
+            "label": "冯昊哲",
             "state": "warn",
-            "detail": "登录失效：需要重新扫码登录（双击 D:/programfiles/douyin-spark/登录抖音.vbs）"
+            "detail": "火花 0 天 · 已断（当天无法续回） · 我✓ 对方✓"
+          },
+          {
+            "label": "网易云音乐人任务互助",
+            "state": "ok",
+            "detail": "火花 114 天 · 已续上"
+          },
+          {
+            "label": "刘炜烽",
+            "state": "ok",
+            "detail": "火花 469 天 · 已续上"
+          },
+          {
+            "label": "朱雪冰",
+            "state": "warn",
+            "detail": "火花 0 天 · 已断（当天无法续回） · 我✓ 对方✓"
+          },
+          {
+            "label": "殷铭涛",
+            "state": "ok",
+            "detail": "火花 267 天 · 已续上"
+          },
+          {
+            "label": "范智豪",
+            "state": "ok",
+            "detail": "火花 587 天 · 已续上"
+          },
+          {
+            "label": "高钊杰",
+            "state": "ok",
+            "detail": "火花 504 天 · 已续上"
+          },
+          {
+            "label": "锦翊",
+            "state": "warn",
+            "detail": "火花 0 天 · 已断（当天无法续回） · 我✓ 对方✓"
+          },
+          {
+            "label": "何真鹏",
+            "state": "ok",
+            "detail": "火花 513 天 · 已续上"
+          },
+          {
+            "label": "欧一洺",
+            "state": "ok",
+            "detail": "火花 738 天 · 已续上"
+          },
+          {
+            "label": "毛智杰",
+            "state": "ok",
+            "detail": "火花 449 天 · 已续上"
+          },
+          {
+            "label": "陈政宇",
+            "state": "warn",
+            "detail": "火花 0 天 · 已断（当天无法续回） · 我✓ 对方✓"
+          },
+          {
+            "label": "其余 15 人",
+            "state": "info",
+            "detail": "为保持卡片紧凑已省略显示"
           }
         ],
         "failures": [
-          "未登录（页面为扫码登录弹层）"
+          "冯昊哲：火花已断；今日我已发过（单独发无法当天续回）（最后一条：我，我今日已发，对方今日已发）",
+          "朱雪冰：火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）",
+          "锦翊：火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）",
+          "陈政宇：火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）"
         ],
-        "run_time": "23:26",
+        "run_time": "23:41",
         "duration_s": null,
         "run_url": null
       },
@@ -637,24 +719,24 @@
         {
           "date": "2027-01-01",
           "short": "01-01",
-          "state": "fail",
-          "label": "失败",
+          "state": "warn",
+          "label": "部分失败",
           "is_today": true,
           "future": false
         }
       ],
       "alerts": [
         {
-          "level": "danger",
-          "title": "今日自动续火失败",
-          "detail": "未登录（页面为扫码登录弹层）",
+          "level": "warn",
+          "title": "火花已断 / 需关注",
+          "detail": "冯昊哲：火花已断；今日我已发过（单独发无法当天续回）（最后一条：我，我今日已发，对方今日已发）；朱雪冰：火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）；锦翊：火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）；陈政宇：火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）",
           "fix": "登录失效时双击 D:/programfiles/douyin-spark/登录抖音.vbs 重新扫码（自动上传登录态并检测一次）；运行日志看 GitHub Actions 的 douyin.yml。",
           "run_url": null
         }
       ],
       "wf_url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/douyin.yml",
-      "log_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53157915316",
-      "footer": "最近运行 23:20 · 耗时 6 分 1 秒"
+      "log_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53160315265",
+      "footer": "最近运行 23:41 · 耗时 59 秒"
     }
   ]
 }
