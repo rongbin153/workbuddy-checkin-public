@@ -29,7 +29,10 @@
      "peer_today": true,
      "result": "broken",
      "action": "none",
-     "detail": "火花已断；今日我已发过（单独发无法当天续回）（最后一条：我，我今日已发，对方今日已发）"
+     "detail": "火花已断；今日我已发过（单独发无法当天续回）（最后一条：我，我今日已发，对方今日已发） · 重燃中 2/3",
+     "relight_done": 2,
+     "relight_need": 3,
+     "relight_progress": "2/3"
     },
     {
      "name": "网易云音乐人任务互助",
@@ -59,7 +62,10 @@
      "peer_today": true,
      "result": "broken",
      "action": "none",
-     "detail": "火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）"
+     "detail": "火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发） · 重燃中 1/3",
+     "relight_done": 1,
+     "relight_need": 3,
+     "relight_progress": "1/3"
     },
     {
      "name": "殷铭涛",
@@ -99,7 +105,10 @@
      "peer_today": true,
      "result": "broken",
      "action": "none",
-     "detail": "火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）"
+     "detail": "火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发） · 重燃中 1/3",
+     "relight_done": 1,
+     "relight_need": 3,
+     "relight_progress": "1/3"
     },
     {
      "name": "何真鹏",
@@ -139,7 +148,10 @@
      "peer_today": true,
      "result": "broken",
      "action": "none",
-     "detail": "火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发）"
+     "detail": "火花已断；今日我已发过（单独发无法当天续回）（最后一条：对方，我今日已发，对方今日已发） · 重燃中 1/3",
+     "relight_done": 1,
+     "relight_need": 3,
+     "relight_progress": "1/3"
     },
     {
      "name": "悲画秋",
