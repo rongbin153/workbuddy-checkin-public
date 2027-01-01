@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "generated_at": "2027-01-02 00:05:08",
-  "generated_at_iso": "2027-01-02T00:05:08.839343+08:00",
+  "generated_at": "2027-01-02 00:28:37",
+  "generated_at_iso": "2027-01-02T00:28:37.340937+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "today": "2027-01-02",
@@ -49,7 +49,7 @@
         "text": "今日待运行 · 昨日成功"
       },
       "schedule_text": "每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15",
-      "next_run_at": "2027-01-02 00:15:00",
+      "next_run_at": "2027-01-02 08:15:00",
       "days": [
         {
           "date": "2026-12-27",
@@ -402,14 +402,14 @@
       "id": "douyin",
       "name": "抖音火花",
       "emoji": "🔥",
-      "subtitle": "云端 23:15 自动检测 · 续火花",
+      "subtitle": "云端 23:30 自动续火 · 次日 0 点出统计",
       "today_state": "pending",
       "today_text": "待运行",
       "today": {
         "date": "2027-01-02",
         "ok": null,
         "state": "pending",
-        "summary": "今日待运行（计划 23:15 云端）· 上次 01-01",
+        "summary": "今日待运行（计划 23:30 发送）· 昨日统计 01-01",
         "rewards": [],
         "balances": [],
         "checks": [],
@@ -429,7 +429,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "欧一洺",
@@ -437,7 +438,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "刘家政",
@@ -445,7 +447,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "范智豪",
@@ -453,7 +456,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "冯健灏",
@@ -461,7 +465,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "李文国",
@@ -469,7 +474,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "陈俊杰",
@@ -477,7 +483,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "何真鹏",
@@ -485,7 +492,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "高钊杰",
@@ -493,7 +501,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "刘炜烽",
@@ -501,7 +510,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "毛智杰",
@@ -509,7 +519,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "冯志航",
@@ -517,7 +528,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "吴辉帆",
@@ -525,7 +537,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "曾芍熙",
@@ -533,7 +546,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "马中健",
@@ -541,7 +555,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "阙幼莲",
@@ -549,7 +564,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "殷铭涛",
@@ -557,7 +573,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "阿遂",
@@ -565,7 +582,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "悲画秋",
@@ -573,7 +591,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "网易云音乐人任务互助",
@@ -581,7 +600,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "孔圣",
@@ -589,7 +609,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "吴呜呜",
@@ -597,7 +618,8 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "广理职汽车学院团委学生会",
@@ -605,13 +627,14 @@
                 "me": true,
                 "peer": true,
                 "note": "",
-                "sent": ""
+                "sent": "",
+                "relight": ""
               }
             ]
           },
           {
-            "key": "broken",
-            "label": "已断",
+            "key": "relight",
+            "label": "重燃中",
             "count": 4,
             "items": [
               {
@@ -619,32 +642,36 @@
                 "days": 0,
                 "me": true,
                 "peer": true,
-                "note": "已断",
-                "sent": ""
+                "note": "",
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "朱雪冰",
                 "days": 0,
                 "me": true,
                 "peer": true,
-                "note": "已断",
-                "sent": ""
+                "note": "",
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "锦翊",
                 "days": 0,
                 "me": true,
                 "peer": true,
-                "note": "已断",
-                "sent": ""
+                "note": "",
+                "sent": "",
+                "relight": ""
               },
               {
                 "name": "陈政宇",
                 "days": 0,
                 "me": true,
                 "peer": true,
-                "note": "已断",
-                "sent": ""
+                "note": "",
+                "sent": "",
+                "relight": ""
               }
             ]
           }
@@ -663,7 +690,7 @@
         "state": "pending",
         "text": "今日待运行 · 昨日部分失败"
       },
-      "schedule_text": "每天 23:15 云端触发（23:26 起扫描，23:25~23:59 发送）",
+      "schedule_text": "每天 23:15 云端触发 → 23:30 起补发（23:30~23:59）· 次日 0 点更新统计",
       "next_run_at": "2027-01-02 23:15:00",
       "days": [
         {
@@ -725,8 +752,8 @@
       ],
       "alerts": [],
       "wf_url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/douyin.yml",
-      "log_url": null,
-      "footer": "今日暂无运行记录"
+      "log_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53165838450",
+      "footer": "最近运行 00:26 · 耗时 1 分 23 秒"
     }
   ]
 }
