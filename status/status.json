@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "generated_at": "2027-01-01 06:52:06",
-  "generated_at_iso": "2027-01-01T06:52:06.717923+08:00",
+  "generated_at": "2027-01-01 08:43:09",
+  "generated_at_iso": "2027-01-01T08:43:09.473695+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "summary": {
@@ -37,7 +37,7 @@
         "url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkin.yml"
       },
       "schedule_text": "每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15（北京时间）",
-      "next_run_at": "2027-01-01 08:15:00",
+      "next_run_at": "2027-01-01 12:15:00",
       "last_run": {
         "id": 53011371198,
         "event": "workflow_dispatch",
@@ -113,8 +113,8 @@
         "updated_at": "2026-12-31T17:45:47Z",
         "ttl_days": 60,
         "note": "WorkBuddy 长效令牌（约 60 天有效）。重新登录后在本机重跑 scripts/sync_token_to_github.py 即可续期。",
-        "age_days": 0.2,
-        "remain_days": 59.8,
+        "age_days": 0.3,
+        "remain_days": 59.7,
         "percent_used": 0
       },
       "history": [
@@ -496,9 +496,9 @@
         "updated_at": "2026-12-31T19:16:12Z",
         "ttl_days": 30,
         "note": "豆包网页 Cookie。当前方案被官方活动页拦截，等后续改用电脑客户端/新入口后再处理。",
-        "age_days": 0.1,
-        "remain_days": 29.9,
-        "percent_used": 0
+        "age_days": 0.2,
+        "remain_days": 29.8,
+        "percent_used": 1
       },
       "history": [
         {
