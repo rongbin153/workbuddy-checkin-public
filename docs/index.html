@@ -157,20 +157,22 @@
   .dygrp[open] .arw{transform:rotate(90deg)}
   .dygrp .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--muted)}
   .dygrp.ok .dot{background:var(--ok)} .dygrp.wait .dot{background:var(--warn)}
-  .dygrp.sent .dot{background:var(--accent2)} .dygrp.relight .dot{background:#c084fc}
+  .dygrp.sent .dot{background:var(--accent2)} .dygrp.relight .dot{background:#fb923c}
   .dygrp.broken .dot,.dygrp.fail .dot{background:var(--down)}
   .dygrp .g-name{flex:1;min-width:0}
   .dygrp .g-count{font-size:11px;color:var(--muted);font-weight:600;flex:none}
   .dygrp.ok{background:rgba(52,211,153,.06);border-color:rgba(52,211,153,.22)}
   .dygrp.wait{background:rgba(251,191,36,.07);border-color:rgba(251,191,36,.24)}
   .dygrp.sent{background:rgba(56,189,248,.07);border-color:rgba(56,189,248,.24)}
-  .dygrp.relight{background:rgba(192,132,252,.08);border-color:rgba(192,132,252,.26)}
+  .dygrp.relight{background:rgba(251,146,60,.08);border-color:rgba(251,146,60,.30)}
   .dygrp.broken,.dygrp.fail{background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.28)}
   .dylist{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:4px;padding:2px 7px 8px}
   .dyitem{min-width:0;padding:4px 7px;border-radius:7px;background:rgba(15,23,42,.58);border:1px solid var(--line2)}
-  .dyitem .t1{display:flex;align-items:baseline;gap:5px;min-width:0}
-  .dyitem .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:11.5px}
-  .dyitem .d{flex:none;color:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums}
+  .dyitem .t1{display:flex;align-items:baseline;gap:4px;min-width:0}
+  .dyitem .n{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:11.5px}
+  .dyitem .rl{flex:none;color:#fdba74;font-size:10px;font-weight:600;padding:0 4px;border-radius:5px;
+    background:rgba(251,146,60,.14);border:1px solid rgba(251,146,60,.32);line-height:1.55;white-space:nowrap}
+  .dyitem .d{flex:none;margin-left:auto;color:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums}
   .dyitem .t2{display:flex;gap:6px;margin-top:1px;font-size:10.5px;white-space:nowrap}
   .dyitem .t2 .y{color:var(--ok)} .dyitem .t2 .no{color:var(--down)} .dyitem .t2 .u{color:var(--faint)}
   .dyitem .t2 .note{color:var(--muted);font-size:10px}
@@ -325,17 +327,21 @@
   function renderDouyinGroups(groups){
     var html = '<div class="dygroups">';
     groups.forEach(function(g){
-      var open = (g.key === "broken" || g.key === "fail") ? " open" : "";
+      var open = (g.key === "broken" || g.key === "fail" || g.key === "relight") ? " open" : "";
       html += '<details class="dygrp ' + esc(g.key) + '"' + open + '><summary>' +
         '<span class="arw">▶</span><span class="dot"></span>' +
         '<span class="g-name">' + esc(g.label) + '</span>' +
         '<span class="g-count">' + esc(g.count) + ' 人</span></summary>' +
         '<div class="dylist">';
       (g.items || []).forEach(function(it){
-        var dayTxt = it.days ? (it.days + '天') : '—';
+        var isRel = g.key === "relight" || !!it.relight;
+        var relTxt = it.relight ? ("重燃中 " + it.relight) : (isRel ? "重燃中" : "");
+        var relHtml = relTxt ? '<span class="rl">' + esc(relTxt) + '</span>' : "";
+        var dayTxt = it.days ? (it.days + '天') : (isRel ? '' : '—');
         var note = it.note ? '<span class="note">' + esc(it.note) + '</span>' : '';
-        html += '<div class="dyitem" title="' + esc((it.name || '') + ' · 火花 ' + (it.days || 0) + ' 天') + '">' +
-          '<div class="t1"><span class="n">' + esc(it.name) + '</span><span class="d">' + esc(dayTxt) + '</span></div>' +
+        html += '<div class="dyitem" title="' + esc((it.name || '') + (relTxt ? ' · ' + relTxt : '') + ' · 火花 ' + (it.days || 0) + ' 天') + '">' +
+          '<div class="t1"><span class="n">' + esc(it.name) + '</span>' + relHtml +
+          (dayTxt ? '<span class="d">' + esc(dayTxt) + '</span>' : '') + '</div>' +
           '<div class="t2">' + dyFlag("我", it.me) + dyFlag("对方", it.peer) + note + '</div></div>';
       });
       html += '</div></details>';
@@ -381,11 +387,11 @@
       html += '</ul></div>';
     }
 
-    // 抖音火花：分组折叠名单（已续上 / 等对方 / 已补发 / 重燃中 / 已断 / 失败）
+    // 抖音火花：分组折叠名单（已续上 / 等对方 / 已补发 / 重燃中 x/y / 已断·当天断火 / 失败）
     var dyHtml = (p.id === "douyin" && t.groups && t.groups.length) ? renderDouyinGroups(t.groups) : '';
     if (dyHtml) {
       if (t.groups_date) {
-        html += '<div class="dyprev">上次结果 <b>' + esc(t.groups_date.slice(5)) + '</b> · ' + esc(t.groups_summary || "") + '</div>';
+        html += '<div class="dyprev">昨日统计 <b>' + esc(t.groups_date) + '</b> · ' + esc(t.groups_summary || "") + '</div>';
       }
       html += dyHtml;
     }

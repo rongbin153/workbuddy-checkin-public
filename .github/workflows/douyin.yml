@@ -7,8 +7,12 @@ on:
         description: "只检测不发送（演练，不写状态文件）"
         type: boolean
         default: false
+      force:
+        description: "忽略时间窗立即发送（手动补发 / 重启用）"
+        type: boolean
+        default: false
   schedule:
-    # UTC 15:15 = 北京时间 23:15；随后步骤内等到 23:26 再扫描/发送（发送窗口 23:25~23:59）
+    # UTC 15:15 = 北京时间 23:15（提前拉起装环境）；步骤内等到 23:30 再扫描/发送（发送窗口 23:30~23:59）
     - cron: "15 15 * * *"
 
 permissions:
@@ -56,17 +60,17 @@ jobs:
           print("登录态已写入 runtime/douyin/storage_state.json")
           PY
 
-      - name: 等待发送窗口（北京时间 23:26）
-        if: ${{ github.event.inputs.dry_run != 'true' }}
+      - name: 等待发送窗口（北京时间 23:30）
+        if: ${{ github.event.inputs.dry_run != 'true' && github.event.inputs.force != 'true' }}
         run: |
           python - <<'PY'
           import datetime, time
           from zoneinfo import ZoneInfo
           now = datetime.datetime.now(ZoneInfo("Asia/Shanghai"))
-          target = now.replace(hour=23, minute=26, second=0, microsecond=0)
+          target = now.replace(hour=23, minute=30, second=0, microsecond=0)
           wait = (target - now).total_seconds()
           if 0 < wait <= 3600 * 3:
-              print("当前 %s，等待 %d 秒到 23:26（北京时间）" % (now.strftime("%H:%M:%S"), int(wait)))
+              print("当前 %s，等待 %d 秒到 23:30（北京时间）" % (now.strftime("%H:%M:%S"), int(wait)))
               time.sleep(wait)
           else:
               print("当前 %s，直接运行" % now.strftime("%H:%M:%S"))
@@ -81,14 +85,37 @@ jobs:
           set -o pipefail
           FLAG=""
           if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then FLAG="--dry-run"; fi
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then FLAG="$FLAG --force"; fi
           python scripts/douyin_spark.py $FLAG
         # 退出码 2/3/4 表示已跑完并有结果（部分失败/未登录），后续发布仍需执行
         continue-on-error: true
 
+      - name: 打印演练结果（dry_run）
+        if: ${{ github.event.inputs.dry_run == 'true' }}
+        env:
+          DOUYIN_SPARK_HOME: ${{ github.workspace }}/runtime/douyin
+        run: |
+          python - <<'PY'
+          import json, os
+          p = os.path.join(os.environ.get("DOUYIN_SPARK_HOME", "runtime/douyin"), "last_result.json")
+          try:
+              d = json.load(open(p, encoding="utf-8"))
+          except Exception as e:
+              print("未找到 dry-run 结果：", e)
+              raise SystemExit(0)
+          print("status:", d.get("status"), "| summary:", d.get("summary"), "| error:", d.get("error"))
+          for it in d.get("friends") or []:
+              if it.get("spark") in (None, "none"):
+                  continue
+              print("- %s | spark=%s days=%s | result=%s | relight=%s/%s | %s" % (
+                  it.get("name"), it.get("spark"), it.get("days"), it.get("result"),
+                  it.get("relight_done"), it.get("relight_need"), it.get("detail")))
+          PY
+
       - name: 发布结果到 status/douyin_streak.json
         if: ${{ github.event.inputs.dry_run != 'true' }}
         run: |
-          python scripts/douyin_publish.py --result runtime/douyin/last_result.json --out status/douyin_streak.json --date "$(date +%F)"
+          python scripts/douyin_publish.py --result runtime/douyin/last_result.json --out status/douyin_streak.json
 
       - name: 提交状态文件
         if: ${{ github.event.inputs.dry_run != 'true' }}

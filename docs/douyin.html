@@ -13,6 +13,7 @@
     --down:#f87171; --down-bg:rgba(248,113,113,.14); --down-bd:rgba(248,113,113,.4);
     --pending:#94a3b8; --pending-bg:rgba(148,163,184,.12);
     --accent:#818cf8; --accent2:#38bdf8;
+    --relight:#fb923c; --relight-bg:rgba(251,146,60,.13); --relight-bd:rgba(251,146,60,.36);
     --radius:16px;
   }
   *{box-sizing:border-box}
@@ -56,8 +57,9 @@
   .issue .i-ic{font-size:14px;line-height:1.3}
   .issue b{display:block;font-size:13px;margin-bottom:1px}
 
-  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:12px 0 16px}
-  @media(max-width:900px){.kpis{grid-template-columns:repeat(3,1fr)}}
+  .kpis{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin:12px 0 16px}
+  @media(max-width:1000px){.kpis{grid-template-columns:repeat(4,1fr)}}
+  @media(max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}}
   @media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}}
   .kpi{
     background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
@@ -136,20 +138,22 @@
   .grp[open] .arw{transform:rotate(90deg)}
   .grp .dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--muted)}
   .grp.ok .dot{background:var(--ok)} .grp.wait .dot{background:var(--warn)}
-  .grp.sent .dot{background:#38bdf8} .grp.relight .dot{background:#c084fc}
+  .grp.sent .dot{background:#38bdf8} .grp.relight .dot{background:var(--relight)}
   .grp.broken .dot,.grp.fail .dot{background:var(--down)}
   .grp .g-name{flex:1;min-width:0}
   .grp .g-count{font-size:12px;color:var(--muted);font-weight:600;flex:none}
   .grp.ok{background:rgba(52,211,153,.06);border-color:rgba(52,211,153,.22)}
   .grp.wait{background:rgba(251,191,36,.07);border-color:rgba(251,191,36,.24)}
   .grp.sent{background:rgba(56,189,248,.07);border-color:rgba(56,189,248,.24)}
-  .grp.relight{background:rgba(192,132,252,.08);border-color:rgba(192,132,252,.26)}
+  .grp.relight{background:var(--relight-bg);border-color:var(--relight-bd)}
   .grp.broken,.grp.fail{background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.28)}
   .gitems{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;padding:0 10px 10px}
   .gitem{min-width:0;padding:6px 9px;border-radius:9px;background:rgba(15,23,42,.6);border:1px solid var(--line2)}
   .gitem .g-t1{display:flex;align-items:baseline;gap:6px;min-width:0}
-  .gitem .g-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:12.5px}
-  .gitem .g-d{flex:none;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+  .gitem .g-n{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:12.5px}
+  .gitem .g-rel{flex:none;color:#fdba74;font-size:10.5px;font-weight:700;padding:0 5px;border-radius:5px;line-height:1.6;
+    background:var(--relight-bg);border:1px solid var(--relight-bd);white-space:nowrap}
+  .gitem .g-d{flex:none;margin-left:auto;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
   .gitem .g-t2{display:flex;align-items:center;gap:8px;margin-top:2px;font-size:11.5px;white-space:nowrap}
   .gitem .g-t2 .y{color:var(--ok)} .gitem .g-t2 .n{color:var(--down)} .gitem .g-t2 .u{color:var(--faint)}
   .gitem .g-note{color:var(--muted);font-size:11px}
@@ -169,7 +173,7 @@
   <header>
     <div>
       <h1>🔥 抖音火花 · 续火列表</h1>
-      <div class="sub">云端 GitHub Actions 每天 23:15 自动检测 → 23:25~23:59 只对「我今天还没发」的好友私信补发一条</div>
+      <div class="sub">云端 GitHub Actions 每天 23:15 触发 → 23:30~23:59 只对「我今天还没发」的好友私信补发一条 · 次日 0 点更新统计</div>
     </div>
     <div class="head-right">
       <a class="back" href="./index.html">← 返回签到数据面板</a>
@@ -199,7 +203,7 @@
     <div class="panel-head">
       <div>
         <div class="panel-title">最近记录（点击可切换上方明细）</div>
-        <div class="panel-sub">每天 23:15 云端运行一次，保留 30 天 · 今日 23:15 前显示上一轮结果</div>
+        <div class="panel-sub">每天 23:30 补发后记录，保留 30 天 · 次日 0 点自动统计昨日结果</div>
       </div>
     </div>
     <div class="hist" id="hist"></div>
@@ -208,8 +212,8 @@
   <div class="rules">
     判定规则：<span class="badge-spark lit" style="padding:0 7px">亮</span> 今天双方都已发 → 已续上；
     <span class="badge-spark dim" style="padding:0 7px">灰</span> 火花还活着但今天还没完成双向互动（<code>我✗</code> 才补发，<code>我✓</code> 不重复发）；
-    <span class="badge-spark broken" style="padding:0 7px">已断</span> 昨天 24:00 前没完成互动，当天再发也续不回，只记录并提醒；
-    断火后若开启 <code>relight</code> 才会发一条重燃消息（默认关）。
+    <span class="badge-spark broken" style="padding:0 7px">已断</span> 昨天 24:00 前没完成互动 → 今天 0 点断火（<b>当天断火</b>栏，当天再发也续不回）；
+    <span class="badge-spark rel" style="padding:0 7px;background:var(--relight-bg);color:var(--relight);border-color:var(--relight-bd)">重燃中 x/y</span> 断火后进入了重燃：<b>连续互发天数 / 所需天数</b>（如 <code>重燃中 2/3</code>），续满可恢复火花。
   </div>
   <footer>
     <div>数据来源：<code>status/douyin_streak.json</code>（云端提交）· 页面自带离线快照，在线时自动拉取最新</div>
@@ -236,7 +240,7 @@
     dry_relight_send: ["演练 · 待重燃", "warn"],
     no_spark: ["无火花", "none"]
   };
-  var SPARK_TEXT = { lit: "亮 · 已续上", dim: "灰 · 待续", broken: "已断", none: "无火花" };
+  var SPARK_TEXT = { lit: "亮 · 已续上", dim: "灰 · 待续", broken: "已断 / 重燃", none: "无火花" };
   var GOOD_RESULTS = { done: 1, waiting_peer: 1, sent: 1, relight_sent: 1 };
   var state = { data: null, date: null, source: "", loading: false };
 
@@ -272,17 +276,59 @@
     return d ? days[d] : null;
   }
 
-  function shortIssues(rec){
-    var fr = rec.friends || [];
-    function names(pred){
-      return fr.filter(pred).map(function(f){ return f.name || ""; }).filter(Boolean);
+  function prevRecOf(rec){
+    var days = (state.data && state.data.days) || {};
+    var keys = Object.keys(days).filter(function(d){ return d < rec.date; }).sort();
+    return keys.length ? days[keys[keys.length - 1]] : null;
+  }
+  function relightOf(f){
+    var p = f && f.relight_progress;
+    if (typeof p === "string" && /^\d{1,2}\/\d{1,2}$/.test(p)) return p;
+    var rn = parseInt((f && f.relight_need) || 0, 10) || 0;
+    var rd = parseInt((f && f.relight_done) || 0, 10) || 0;
+    if (rn > 0 && rd >= 0 && rd <= rn) return rd + "/" + rn;
+    return "";
+  }
+  function dyGroupKey(f, prevRec){
+    var res = f.result || "", sp = f.spark || "";
+    var blob = (f.detail || "") + " " + (f.reason || "");
+    if (sp === "relight" || res === "relight_sent" || res === "dry_relight_send") return "relight";
+    if (res === "done") return "ok";
+    if (res === "waiting_peer") return "wait";
+    if (res === "sent" || res === "sent_risk") return "sent";
+    if (["send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send"].indexOf(res) >= 0) return "fail";
+    if (sp === "broken" || res === "broken" || blob.indexOf("重燃") >= 0) {
+      if (relightOf(f)) return "relight";
+      var prev = null, pf = (prevRec && prevRec.friends) || [];
+      for (var i = 0; i < pf.length; i++) { if (pf[i] && pf[i].name === f.name) { prev = pf[i]; break; } }
+      if (prev && (prev.spark === "lit" || prev.spark === "dim")) return "broken";
+      return "relight";
     }
-    var broken = names(function(f){ return f.result === "broken"; });
-    var failed = names(function(f){ return f.result === "send_failed" || f.result === "open_failed"; });
-    var risky = names(function(f){ return f.result === "sent_risk"; });
+    return "other";
+  }
+  function bucketFriends(rec){
+    var buckets = {};
+    if (!rec) return buckets;
+    var prevRec = prevRecOf(rec);
+    (rec.friends || []).forEach(function(f){
+      if (!f || ((f.spark == null || f.spark === "none") && !f.result)) return;
+      var k = dyGroupKey(f, prevRec);
+      (buckets[k] = buckets[k] || []).push(f);
+    });
+    return buckets;
+  }
+  function shortIssues(rec){
+    var b = bucketFriends(rec);
     var out = [];
-    if (broken.length) out.push("已断 " + broken.length + " 人：" + broken.join("、") + "（昨天未完成互动，今天发也无法当天续回）");
-    if (failed.length) out.push("发送失败 " + failed.length + " 人：" + failed.join("、"));
+    var rel = b.relight || [];
+    if (rel.length){
+      out.push("重燃中 " + rel.length + " 人：" + rel.map(function(f){ var r = relightOf(f); return (f.name || "") + (r ? " " + r : ""); }).join("、") + "（连续互发可恢复火花）");
+    }
+    var br = b.broken || [];
+    if (br.length) out.push("当天断火 " + br.length + " 人：" + br.map(function(f){ return f.name || ""; }).join("、") + "（昨天未完成互动，今天 0 点已断）");
+    var failed = (b.fail || []).map(function(f){ return f.name || ""; });
+    if (failed.length) out.push("发送失败 / 未发送 " + failed.length + " 人：" + failed.join("、"));
+    var risky = (b.sent || []).filter(function(f){ return f.result === "sent_risk"; }).map(function(f){ return f.name || ""; });
     if (risky.length) out.push("已补发、对方还没发 " + risky.length + " 人：" + risky.join("、") + "（23:59 前对方不回仍会断）");
     if (!out.length && rec.issues && rec.issues.length) out = rec.issues.slice(0, 4);
     return out;
@@ -314,6 +360,9 @@
     if (!rec){ box.innerHTML = ""; return; }
     var c = rec.counts || {};
     var tracked = c.tracked != null ? c.tracked : (rec.friends || []).length;
+    var b = bucketFriends(rec);
+    var relightN = (b.relight || []).length;
+    var brokenDay = (b.broken || []).length;
     function tile(cls, lab, val, unit, hint){
       return '<div class="kpi ' + cls + '"><div class="k-lab">' + esc(lab) + '</div>' +
         '<div class="k-val">' + esc(val) + (unit ? '<span class="k-unit">' + esc(unit) + '</span>' : '') + '</div>' +
@@ -324,24 +373,13 @@
       tile("good", "今日已续上", c.kept || 0, "人", "今天双方都已发") +
       tile("warn", "自动补发", c.sent || 0, "条", "只补「我没发」的会话") +
       tile("warn", "我已发 · 等对方", c.waiting || 0, "人", "不重复发，等对方回") +
-      tile("bad", "已断", c.broken || 0, "人", "昨天没完成互动") +
+      tile("warn", "重燃中", relightN, "人", "断火后连续互发恢复中") +
+      tile("bad", "已断（当天）", brokenDay, "人", "今天 0 点刚断火") +
       tile("bad", "发送失败", c.failed || 0, "人", "需人工查看");
   }
 
   var GROUP_DEF = [["ok", "已续上"], ["wait", "等对方回"], ["sent", "已补发"], ["relight", "重燃中"],
-                   ["broken", "已断"], ["fail", "发送失败 / 未发送"], ["other", "其他"]];
-  function dyGroupKey(f){
-    var res = f.result || "", sp = f.spark || "";
-    var blob = (f.detail || "") + " " + (f.reason || "");
-    if (sp === "relight" || res === "relight_sent" || res === "dry_relight_send" ||
-        (blob.indexOf("重燃") >= 0 && ["done", "waiting_peer", "sent", "sent_risk"].indexOf(res) < 0)) return "relight";
-    if (res === "done") return "ok";
-    if (res === "waiting_peer") return "wait";
-    if (res === "sent" || res === "sent_risk") return "sent";
-    if (res === "broken") return "broken";
-    if (["send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send"].indexOf(res) >= 0) return "fail";
-    return "other";
-  }
+                   ["broken", "已断（当天断火）"], ["fail", "发送失败 / 未发送"], ["other", "其他"]];
   function dyFlags(f){
     var res = f.result || "";
     if (res === "done") return [true, true];
@@ -349,12 +387,13 @@
     if (res === "sent") return [true, true];
     return [f.me_today, f.peer_today];
   }
-  function dyNote(f){
+  function dyNote(f, key){
     var res = f.result || "";
+    if (key === "broken") return "今天 0 点断火";
+    if (key === "relight") return "";
     if (res === "waiting_peer") return "等对方";
     if (res === "sent") return "对方已发";
     if (res === "sent_risk") return "对方未发";
-    if (res === "broken") return (((f.detail || "") + (f.reason || "")).indexOf("重燃") >= 0) ? "重燃中" : "已断";
     if (res === "relight_sent" || res === "dry_relight_send") return "重燃";
     if (["send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send"].indexOf(res) >= 0) {
       return (RESULT_TEXT[res] || [res])[0];
@@ -383,8 +422,10 @@
       box.innerHTML = '<div class="empty">该日期没有记录</div>';
       return;
     }
+    var dNow = new Date();
+    var todayStr = dNow.getFullYear() + "-" + ("0" + (dNow.getMonth() + 1)).slice(-2) + "-" + ("0" + dNow.getDate()).slice(-2);
     var isLatest = rec.date === latestDay();
-    title.textContent = (isLatest ? "最新火花列表 · " : "火花列表 · ") + rec.date + (rec.dry_run ? "（演练）" : "");
+    title.textContent = (rec.date === todayStr ? "今日火花列表 · " : (isLatest ? "昨日统计 · " : "火花列表 · ")) + rec.date + (rec.dry_run ? "（演练）" : "");
     sub.textContent = "运行时间 " + (rec.date || "") + " " + (rec.at || "") + " · " + (rec.summary || "");
     badge.innerHTML = '<span class="res ' + (rec.state === "ok" ? "good" : (rec.state === "warn" ? "warn" : (rec.state === "fail" ? "bad" : "warn"))) + '">' +
       esc(rec.state === "ok" ? "成功" : (rec.state === "warn" ? "部分需关注" : (rec.state === "fail" ? "失败" : "记录"))) + '</span>';
@@ -395,32 +436,35 @@
         esc(rec.status === "need_login" ? "登录失效，未检测到好友（重新扫码登录即可）" : "没有检测到有火花的好友") + '</div>';
       return;
     }
-    var buckets = {};
-    friends.forEach(function(f){
-      if (!f || ((f.spark == null || f.spark === "none") && !f.result)) return;
-      var k = dyGroupKey(f);
-      (buckets[k] = buckets[k] || []).push(f);
-    });
+    var buckets = bucketFriends(rec);
     var html = "";
     GROUP_DEF.forEach(function(def){
       var key = def[0], label = def[1];
       var arr = buckets[key] || [];
       if (!arr.length) return;
       arr = arr.slice().sort(function(a, b){
+        if (key === "relight") {
+          var pa = parseInt(relightOf(a).split("/")[0] || "0", 10) || 0;
+          var pb = parseInt(relightOf(b).split("/")[0] || "0", 10) || 0;
+          if (pb !== pa) return pb - pa;
+        }
         var dd = (b.days || 0) - (a.days || 0);
         if (dd) return dd;
         return String(a.name || "").localeCompare(String(b.name || ""), "zh-CN");
       });
-      var open = (key === "broken" || key === "fail") ? " open" : "";
+      var open = (key === "relight" || key === "broken" || key === "fail") ? " open" : "";
       html += '<details class="grp ' + key + '"' + open + '><summary><span class="arw">▶</span><span class="dot"></span>' +
         '<span class="g-name">' + esc(label) + '</span><span class="g-count">' + arr.length + ' 人</span></summary><div class="gitems">';
       arr.forEach(function(f){
         var fl = dyFlags(f);
-        var note = dyNote(f);
-        var dayTxt = (f.days || 0) ? ((f.days || 0) + ' 天') : '—';
+        var note = dyNote(f, key);
+        var rel = relightOf(f);
+        var relTxt = (key === "relight") ? ("重燃中" + (rel ? " " + rel : "")) : "";
+        var relHtml = relTxt ? '<span class="g-rel">' + esc(relTxt) + '</span>' : '';
+        var dayTxt = (f.days || 0) ? ((f.days || 0) + ' 天') : (key === "relight" ? '' : '—');
         html += '<div class="gitem">' +
-          '<div class="g-t1"><span class="g-n" title="' + esc(f.name || "") + '">' + esc(f.name || "") + '</span>' +
-          '<span class="g-d">' + esc(dayTxt) + '</span></div>' +
+          '<div class="g-t1"><span class="g-n" title="' + esc(f.name || "") + '">' + esc(f.name || "") + '</span>' + relHtml +
+          (dayTxt ? '<span class="g-d">' + esc(dayTxt) + '</span>' : '') + '</div>' +
           '<div class="g-t2">' + dyFlagHtml("我", fl[0]) + dyFlagHtml("对方", fl[1]) +
           (note ? '<span class="g-note">' + esc(note) + '</span>' : '') + '</div>' +
           (f.sent_text ? '<div class="g-sent"><b>已发：</b>「' + esc(f.sent_text) + '」</div>' : '') +
@@ -442,6 +486,7 @@
     box.innerHTML = keys.map(function(d){
       var r = (state.data.days || {})[d] || {};
       var c = r.counts || {};
+      var buckets = bucketFriends(r);
       var stCls = r.state === "ok" ? "good" : (r.state === "warn" ? "warn" : (r.state === "fail" ? "bad" : "warn"));
       var stTxt = r.state === "ok" ? "成功" : (r.state === "warn" ? "需关注" : (r.state === "fail" ? "失败" : "记录"));
       return '<div class="hrow' + (d === cur ? " active" : "") + '" data-date="' + esc(d) + '">' +
@@ -452,7 +497,8 @@
           '<span>已续 <b>' + esc(c.kept || 0) + '</b></span>' +
           '<span>补发 <b>' + esc(c.sent || 0) + '</b></span>' +
           '<span>等对方 <b>' + esc(c.waiting || 0) + '</b></span>' +
-          '<span>已断 <b>' + esc(c.broken || 0) + '</b></span>' +
+          '<span>重燃 <b>' + esc((buckets.relight || []).length) + '</b></span>' +
+          '<span>当天断 <b>' + esc((buckets.broken || []).length) + '</b></span>' +
           (c.failed ? '<span>失败 <b>' + esc(c.failed) + '</b></span>' : '') +
         '</div>' +
         '<div class="h-sum">' + esc(r.summary || r.error || "") + '</div>' +
@@ -472,7 +518,7 @@
     var keys = sortedDays();
     var last = keys.length ? keys[keys.length - 1] : null;
     st.innerHTML = state.loading ? '<span class="spin"></span>拉取中…' : ("更新于 " + (state.data && state.data.updated_at ? state.data.updated_at : "—"));
-    src.textContent = (last ? ("最新记录：" + last + " · 数据来源：" + (state.source || "快照") + " · 每日 23:15 云端运行") : "暂无记录");
+    src.textContent = (last ? ("最新记录：" + last + " · 数据来源：" + (state.source || "快照") + " · 每日 23:15 触发 / 23:30 补发 · 次日 0 点统计") : "暂无记录");
   }
 
   function renderAll(){

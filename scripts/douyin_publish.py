@@ -40,6 +40,11 @@ def build_record(date: str, res: dict) -> dict:
         }
         if it.get("sent_text"):
             rec["sent_text"] = it.get("sent_text")
+        rd, rn = int(it.get("relight_done") or 0), int(it.get("relight_need") or 0)
+        if rn > 0:
+            rec["relight_done"] = rd
+            rec["relight_need"] = rn
+            rec["relight_progress"] = "%d/%d" % (rd, rn)
         friends.append(rec)
         result = it.get("result")
         if result == "broken":

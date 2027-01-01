@@ -29,7 +29,7 @@
   python douyin_spark.py --login            弹出 Edge 扫码登录（只需一次）
   python douyin_spark.py --inspect          已登录：抓取会话/消息原始结构到 inspect/ 便于校准
   python douyin_spark.py --dry-run          检测 + 决策，不发送
-  python douyin_spark.py                    正式执行（默认在 23:25~23:59 发送窗口内才发）
+  python douyin_spark.py                    正式执行（默认在 23:30~23:59 发送窗口内才发）
   python douyin_spark.py --force            忽略发送时间窗（手动补发）
   python douyin_spark.py --status           查看上次结果
   python douyin_spark.py --selftest         跑内置决策/时间解析自检（不启动浏览器）
@@ -77,7 +77,7 @@ DEFAULT_CONFIG = {
     "login_url": "https://www.douyin.com/chat",
     "locale": "zh-CN",
     "viewport": {"width": 1280, "height": 860},
-    "send_window": ["23:25", "23:59"],
+    "send_window": ["23:30", "23:59"],
     "max_sends": 20,
     "send_interval_sec": [6, 14],
     "max_scrolls": 25,
@@ -209,6 +209,14 @@ JS_LIB = r"""
       }
       const iconSrc = iconEl ? String(iconEl.getAttribute('src') || iconEl.src || '').toLowerCase() : '';
       let sparkText = streakEl ? clean(streakEl.innerText).slice(0, 80) : '';
+      if (!/(重燃|恢复|\d\s*\/\s*\d)/.test(sparkText)) {
+        // 火花容器没抓到重燃进度时，在行内找带「重燃中 x/y」的小元素（只取短文本，避免拼到聊天预览）
+        for (const el of row.querySelectorAll('span, div, p')) {
+          if (el.children.length > 0) continue;
+          const t = clean(el.innerText);
+          if (t && t.length <= 30 && /(重燃|恢复火花|\d\s*\/\s*\d)/.test(t)) { sparkText = (sparkText ? sparkText + ' ' : '') + t.slice(0, 40); break; }
+        }
+      }
       let days = 0;
       const numEl = row.querySelector('[class*="commonStreaknormalText"], [class*="StreaknormalText"], [class*="streakNormalText"]');
       if (numEl) days = parseInt(clean(numEl.innerText), 10) || 0;
@@ -353,8 +361,26 @@ JS_LIB = r"""
       labels.push({text: t, top: r.top, bottom: r.bottom});
     }
     labels.sort((a, b) => a.top - b.top);
+
+    // 重燃进度线索：聊天窗顶部火花条 / 系统提示（如「重燃中 2/3」）
+    const relightHints = [];
+    const seenHint = new Set();
+    for (const el of panel.querySelectorAll('span, div, p')) {
+      if (el.children.length > 1) continue;
+      const t = clean(el.innerText);
+      if (!t || t.length > 40) continue;
+      if (!/重燃|恢复火花|重新点亮/.test(t) && !/\d\s*[\/／]\s*\d/.test(t)) continue;
+      if (el.contains(composer)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const key = t + '@' + Math.round(r.top);
+      if (seenHint.has(key)) continue;
+      seenHint.add(key);
+      relightHints.push(t);
+      if (relightHints.length >= 16) break;
+    }
     return {ok: true, panel: {left: pr.left, right: pr.right, top: pr.top, bottom: pr.bottom, width: pr.width, height: pr.height},
-            rowKind, rows: items, labels};
+            rowKind, rows: items, labels, relightHints};
   };
 
   const debugRows = () => {
@@ -458,6 +484,45 @@ def classify_spark(row: dict, hist: dict | None = None, today: datetime.date | N
         except Exception:
             pass
     return "none", 0
+
+
+_RELIGHT_KW_RE = re.compile(r"(?:重燃(?:中)?|恢复(?:火花)?|重新点亮)\s*[：:·\-]?\s*(\d{1,2})\s*[/／]\s*(\d{1,2})")
+_RELIGHT_FRAC_RE = re.compile(r"(?<![\d/])(\d{1,2})\s*[/／]\s*(\d{1,2})(?![\d/])")
+_RELIGHT_CTX_KW = ("重燃", "恢复", "重新点亮", "互发")
+
+
+def parse_relight_progress(text: str):
+    """从页面文字解析重燃进度「重燃中 2/3」→ (已互发天数 x, 所需天数 y) 或 None。
+
+    只认两种写法：
+      1) 带「重燃/恢复/重新点亮」前缀 + x/y（如 重燃中 2/3、重燃中：1/3）；
+      2) 裸 x/y 但所在上下文 14 字内出现「重燃/恢复/重新点亮/互发」。
+    普通聊天里的 "2/3" 没有上下文词，不会被误判。y 限制 1~10，x ≤ y。
+    """
+    s = str(text or "")
+    for m in _RELIGHT_KW_RE.finditer(s):
+        x, y = int(m.group(1)), int(m.group(2))
+        if 1 <= y <= 10 and 0 <= x <= y:
+            return x, y
+    for m in _RELIGHT_FRAC_RE.finditer(s):
+        ctx = s[max(0, m.start() - 14): m.end() + 10]
+        if not any(k in ctx for k in _RELIGHT_CTX_KW):
+            continue
+        x, y = int(m.group(1)), int(m.group(2))
+        if 1 <= y <= 10 and 0 <= x <= y:
+            return x, y
+    return None
+
+
+def parse_relight_hints(hints) -> "tuple[int, int] | None":
+    """从聊天窗口抓到的文本线索列表里找重燃进度。"""
+    if isinstance(hints, (list, tuple)):
+        for h in hints:
+            got = parse_relight_progress(h)
+            if got:
+                return got
+        return None
+    return parse_relight_progress(str(hints or ""))
 
 
 def parse_label_kind(text: str, today: datetime.date) -> str:
@@ -984,8 +1049,10 @@ def _result_from_rows(rows: list[dict], today: datetime.date, state: dict, cfg: 
         pinned_force = bool(cfg.get("pinned_force")) and bool(row.get("isPinned"))
         if pinned_force and spark == "none":
             spark, days = "dim", days
+        rp = parse_relight_progress(" ".join([str(row.get("sparkText") or ""), str(row.get("rowText") or "")]))
         item = {
             "name": name, "spark": spark, "days": days,
+            "relight_done": rp[0] if rp else 0, "relight_need": rp[1] if rp else 0,
             "is_pinned": bool(row.get("isPinned")),
             "needs_open": spark in ("dim", "broken") or (spark == "lit" and cfg.get("verify_lit")) or bool(friends_cfg.get(name, {}).get("force_check")),
             "me_today": None, "peer_today": None, "last_side": None, "last_text": "",
@@ -1187,6 +1254,10 @@ def run_browser_job(cfg: dict, args, log=print) -> dict:
                 ana = analyze_messages(snap, today)
                 it["snap_ok"] = bool(snap.get("ok"))
                 it["has_labels"] = ana.get("has_labels")
+                if not it.get("relight_need"):
+                    rp = parse_relight_hints(snap.get("relightHints") or [])
+                    if rp:
+                        it["relight_done"], it["relight_need"] = rp[0], rp[1]
             # 2) 决策
             apply_decision(it, ana, cfg, relight=relight)
             if ana is not None:
@@ -1201,6 +1272,10 @@ def run_browser_job(cfg: dict, args, log=print) -> dict:
                     it["detail"] = it["reason"] + "（" + "，".join(extra) + "）"
                 else:
                     it["detail"] = it["reason"] + "（未解析到今日消息时间）"
+            if it.get("relight_need"):
+                prog = "重燃中 %d/%d" % (int(it.get("relight_done") or 0), int(it.get("relight_need") or 0))
+                if prog not in (it.get("detail") or ""):
+                    it["detail"] = ((it.get("detail") or "") + " · " + prog).strip(" ·")
 
             # 3) 发送
             if it["action"] in ("send", "relight_send"):
@@ -1214,10 +1289,10 @@ def run_browser_job(cfg: dict, args, log=print) -> dict:
                     it["detail"] = "今日已自动发送过，不重复发"
                     continue
                 # 发送前实时判断时间窗（云端任务可能提前开始扫描，扫描完已在窗口内）
-                window_ok = in_window(now_local(), cfg.get("send_window") or ["23:25", "23:59"]) or force
+                window_ok = in_window(now_local(), cfg.get("send_window") or ["23:30", "23:59"]) or force
                 if not window_ok:
                     it["result"] = "skipped_window"
-                    it["detail"] += " · 不在发送时间窗 %s~%s，未发送" % tuple(cfg.get("send_window") or ["23:25", "23:59"])
+                    it["detail"] += " · 不在发送时间窗 %s~%s，未发送" % tuple(cfg.get("send_window") or ["23:30", "23:59"])
                     continue
                 if sends_done >= max_sends:
                     it["result"] = "skipped_max"
@@ -1318,6 +1393,17 @@ def selftest() -> int:
     chk(classify_spark(plain, hist, today)[0] == "broken", "昨天还有火花、今天标识消失 → 推断 broken")
     chk(classify_spark(plain, {"last_date": "2026-12-20", "last_days": 128, "last_spark": "lit"}, today)[0] == "none", "很久以前的历史不推断 broken")
 
+    print("[2b] 重燃进度解析（重燃中 x/y）")
+    chk(parse_relight_progress("冯昊哲 重燃中 2/3") == (2, 3), "重燃中 2/3 → (2,3)")
+    chk(parse_relight_progress("重燃中：1/3") == (1, 3), "重燃中：1/3 → (1,3)")
+    chk(parse_relight_progress("火花已断 重燃 0/3") == (0, 3), "重燃 0/3 → (0,3)")
+    chk(parse_relight_progress("互发消息 2/3 天可恢复火花") == (2, 3), "上下文含「互发/恢复」的 x/y → (2,3)")
+    chk(parse_relight_progress("今天吃了 2/3 个苹果") is None, "普通聊天 2/3 不误判")
+    chk(parse_relight_progress("重燃中 5/3") is None, "x>y 非法不解析")
+    chk(parse_relight_hints(["晚上好", "重燃中 2/3", "哈哈哈"]) == (2, 3), "hints 列表里找到进度")
+    chk(classify_spark({"hasStreak": True, "iconSrc": "", "sparkText": "重燃中 2/3", "days": 0,
+                        "rowText": "冯昊哲 重燃中 2/3"}, None, today)[0] == "broken", "重燃中仍按断火状态 broken 处理")
+
     print("[3] 消息分析")
     snap = {
         "ok": True,
@@ -1366,10 +1452,12 @@ def selftest() -> int:
     got = decide("broken", False, False, "peer", relight=True)
     chk((got[0], got[1]) == ("relight_send", "relight_sent"), "broken + relight → relight_send")
 
-    print("[5] 发送时间窗")
-    chk(in_window(datetime.datetime(2027, 1, 2, 23, 30), ["23:25", "23:59"]) is True, "23:30 在窗口内")
-    chk(in_window(datetime.datetime(2027, 1, 2, 22, 0), ["23:25", "23:59"]) is False, "22:00 不在窗口内")
-    chk(in_window(datetime.datetime(2027, 1, 2, 23, 59), ["23:25", "23:59"]) is True, "23:59 在窗口内")
+    print("[5] 发送时间窗（默认 23:30~23:59）")
+    dw = DEFAULT_CONFIG["send_window"]
+    chk(in_window(datetime.datetime(2027, 1, 2, 23, 30), dw) is True, "23:30 在窗口内")
+    chk(in_window(datetime.datetime(2027, 1, 2, 23, 29), dw) is False, "23:29 不在窗口内")
+    chk(in_window(datetime.datetime(2027, 1, 2, 22, 0), dw) is False, "22:00 不在窗口内")
+    chk(in_window(datetime.datetime(2027, 1, 2, 23, 59), dw) is True, "23:59 在窗口内")
     chk(in_window(datetime.datetime(2027, 1, 3, 0, 5), ["23:25", "00:30"]) is True, "跨午夜窗口 00:05 在内")
 
     print("[6] 汇总")
