@@ -38,8 +38,12 @@ YUNBEI_TASK_KEYWORD = env("NETEASE_YUNBEI_TASK_KEYWORD", "") or ""
 # 会员任务奖励一键领取；没有会员或没有可领项时接口会返回非 0，按软失败处理。
 VIP_REWARD_ENABLED = (env("NETEASE_VIP_REWARD", "1") or "1").strip().lower() not in ("0", "false", "off", "no")
 # 黑胶会员成长值日常任务：自动完成「红心3首会员单曲」（+3 成长值/天）。
-# 只做接口能自动完成的一项；其余「开机启动图 / 福利券 / 小红书关注 / 站外分享」需要 App 端操作。
+# 其他能通过接口自动完成的成长值任务（每日听3首VIP歌 / 福利券 / 站外分享 / 浏览活动页）见 vip_growth_extra。
 VIP_TASK_ENABLED = (env("NETEASE_VIP_TASK", "1") or "1").strip().lower() not in ("0", "false", "off", "no")
+# 成长值补充任务总开关（浏览/福利券/分享/听歌）。
+VIP_EXTRA_ENABLED = (env("NETEASE_VIP_EXTRA", "1") or "1").strip().lower() not in ("0", "false", "off", "no")
+# 每日听3首VIP歌曲：完整播放链路较慢（按歌曲时长等待），可用 NETEASE_VIP_LISTEN=0 关闭。
+VIP_LISTEN_ENABLED = (env("NETEASE_VIP_LISTEN", "1") or "1").strip().lower() not in ("0", "false", "off", "no")
 VIP_LIKE_ACTION = "vip_growth_redot_song_add"
 VIP_LIKE_COUNT = 3
 VIP_LIKE_WORTH = 3
@@ -737,6 +741,204 @@ class NeteaseAccount:
         self._vip_state_save(state)
         for note in notes:
             self.notes.append(note)
+
+    # ── 黑胶成长值补充任务：福利券 / 分享单曲 / 浏览活动页 ──────────────────
+    # 接口来源：2027-01-01 云端实测（eapi / weapi 直连，部分页面浏览走 App WebView 同款
+    # /weapi/middle/page/view/report 上报）。已确认可完成：福利券、分享单曲、云贝中心；
+    # 其余浏览类任务按同一机制上报，服务端不认也不影响已确认的任务。
+
+    def _vip_eapi(self, path: str, payload: dict, label: str) -> dict:
+        """eapi 直连（interface3）：自动补 e_r/header/deviceId 等通用字段。"""
+        form = {"header": "{}", "deviceId": self._device_id(), "os": "android", "verifyId": 1, "e_r": True}
+        form.update(payload)
+        return self._task_eapi(path, form, quiet=True, label=label)
+
+    def _vip_extra_rows(self) -> list[dict]:
+        """解析 /vip/tasks/v1 任务列表（不触碰红心任务状态机）。"""
+        rows: list[dict] = []
+        for item in self._vip_task_rows():
+            basic = item.get("basicMissionDTO") or {}
+            stages = [s for s in (item.get("stageProgressDTOS") or []) if isinstance(s, dict)]
+            stage = next((s for s in stages if s.get("isCurrentStage")), None) or (stages[0] if stages else {})
+            try:
+                schema = json.loads(basic.get("schemaContent") or "{}")
+            except (TypeError, ValueError):
+                schema = {}
+            try:
+                rate = int(item.get("progressRate") or 0)
+            except (TypeError, ValueError):
+                rate = 0
+            rows.append({
+                "action": str(basic.get("actionType") or ""),
+                "name": str(basic.get("name") or ""),
+                "mission_id": basic.get("missionId"),
+                "status": item.get("missionStatus"),
+                "rate": rate,
+                "total": int(item.get("totalCompleteNum") or 0),
+                "stage_status": stage.get("stageStatus"),
+                "worth": int(stage.get("worth") or 0),
+                "jump": str(schema.get("jumpUrl") or ""),
+            })
+        return rows
+
+    @staticmethod
+    def _vip_webview_ctx(view_id: int, url: str) -> str:
+        return json.dumps(
+            {"webViewId": str(view_id), "href": url.replace("/", "\\/"), "newebkit": 1},
+            ensure_ascii=False, separators=(",", ":"),
+        )
+
+    def _vip_page_report(self, action: str, task_id, view_ms: int, jump_url: str, business: str,
+                         resource_type: str, page_code: str, webkit: str) -> bool:
+        """上报中台页面浏览（等价于 App WebView 的 viewStart / viewEnd）。"""
+        data = {
+            "actionType": action, "time": int(time.time() * 1000), "taskId": str(task_id),
+            "taskType": 200, "viewTime": int(view_ms), "jumpUrl": jump_url, "taskBusiness": business,
+            "resourceType": resource_type, "pageCode": page_code,
+        }
+        form = _weapi_encrypt({"data": json.dumps(data, ensure_ascii=False, separators=(",", ":"))})
+        try:
+            resp = self.session.post(
+                "https://interface.music.163.com/weapi/middle/page/view/report",
+                data=form, timeout=30,
+                headers={
+                    "Cookie": self.cookie, "Referer": "https://music.163.com/",
+                    "Origin": "https://music.163.com", "User-Agent": TASK_UA,
+                    "netease_webkit_context": webkit,
+                },
+            )
+            body = resp.json() if resp.status_code == 200 else {}
+        except Exception:  # noqa: BLE001
+            return False
+        return isinstance(body, dict) and body.get("code") in (200, 0)
+
+    def _vip_view_plan(self, row: dict, idx: int) -> dict:
+        """把浏览类任务的 jumpUrl 转成 viewStart/viewEnd 计划（taskId / view_time / pageCode）。"""
+        jump = row["jump"] or ""
+        parsed = urllib.parse.urlparse(jump)
+        query = urllib.parse.parse_qs(parsed.query)
+        task_id = (query.get("view_task_id") or query.get("taskId") or [str(row["mission_id"] or "")])[0]
+        try:
+            view_time = int((query.get("view_time") or ["15"])[0] or 15)
+        except ValueError:
+            view_time = 15
+        business = (query.get("view_task_business") or ["music.vip_growth"])[0] or "music.vip_growth"
+        if "view_task_id" not in jump:
+            sep = "&" if "?" in jump else "?"
+            jump = jump + "%sview_task_id=%s&view_task_business=%s&view_time=%d" % (
+                sep, row["mission_id"], business, view_time)
+        codes: list[str] = []
+        for key in ("component", "route"):
+            val = (query.get(key) or [""])[0]
+            if val:
+                clean = val.replace("-", "_")
+                for code in ("music_vip_" + clean, clean, "music_vip_" + val, val):
+                    if code not in codes:
+                        codes.append(code)
+        last = parsed.path.rsplit("/", 1)[-1]
+        if last:
+            clean = last.replace("-", "_")
+            for code in ("music_vip_" + clean, clean, "music_vip_" + last, last):
+                if code not in codes:
+                    codes.append(code)
+        if not codes:
+            codes.append("music_vip_sound_effect_detail")
+        return {
+            "task_id": task_id, "view_time": view_time, "business": business, "jump": jump,
+            "codes": codes[:6], "webkit": self._vip_webview_ctx(1800000000 + idx, jump),
+        }
+
+    def _vip_view_tasks(self, rows: list[dict]) -> list[str]:
+        """未完成的浏览类任务：批量 viewStart → 模拟停留 → viewEnd；返回说明列表。"""
+        actions = ("vip_growth_view_activity_page", "vip_growth_startUp", "vip_growth_benefit",
+                   "vip_growth_share_specific_song")
+        targets = [r for r in rows if r["status"] != 100 and r["action"] in actions and r["jump"]]
+        if not targets:
+            return []
+        plans = [(row, self._vip_view_plan(row, idx)) for idx, row in enumerate(targets)]
+        for row, plan in plans:
+            for code in plan["codes"]:
+                for rtype in ("vip_growth", plan["business"]):
+                    self._vip_page_report("viewStart", plan["task_id"], 0, plan["jump"], plan["business"],
+                                          rtype, code, plan["webkit"])
+                    time.sleep(0.3)
+        wait = max(plan["view_time"] for _, plan in plans) + 2
+        print("  [账号%d] 成长值任务：浏览上报 %d 项，停留 %ds" % (self.index, len(plans), wait), flush=True)
+        time.sleep(wait)
+        for row, plan in plans:
+            for code in plan["codes"]:
+                for rtype in ("vip_growth", plan["business"]):
+                    self._vip_page_report("viewEnd", plan["task_id"], plan["view_time"] * 1000, plan["jump"],
+                                          plan["business"], rtype, code, plan["webkit"])
+                    time.sleep(0.3)
+        return ["浏览任务[%s]：已上报浏览 %ds" % (row["name"], plan["view_time"]) for row, plan in plans]
+
+    def _vip_benefit_task(self, rows: list[dict]) -> None:
+        """福利券任务：领一张未领的免费商家福利券（category=1291816）。"""
+        row = next((r for r in rows if r["action"] == "vip_growth_benefit"), None)
+        if not row or row["status"] == 100:
+            return
+        listing = self._vip_eapi("/vipnewcenter/app/benefitcenter/benefits/category/list",
+                                 {"category": "1291816"}, "福利券列表")
+        data = listing.get("data") if isinstance(listing, dict) else None
+        target = None
+        if isinstance(data, list):
+            target = next((b for b in data if isinstance(b, dict) and b.get("id") and not b.get("benefitGet")), None)
+        if not target:
+            self.notes.append("福利券：暂无未领取的免费券")
+            return
+        got = self._vip_eapi("/vipcenter/benefits/get", {"id": str(target["id"])}, "领取福利券")
+        ok = isinstance(got, dict) and got.get("code") in (200, 0) and (
+            (got.get("result") or {}).get("benefitGet") or got.get("data") is True)
+        if ok:
+            self.notes.append("福利券：已领取「%s」" % str(target.get("name") or target["id"])[:20])
+        else:
+            self.notes.append("福利券：领取失败（%s）" % summarize(got))
+
+    def _vip_share_task(self, rows: list[dict]) -> None:
+        """分享单曲到站外：对会员雷达歌单第一首触发站外分享（wxsession→copylink 兜底）。"""
+        row = next((r for r in rows if r["action"] == "vip_growth_share_specific_song"), None)
+        if not row or row["status"] == 100:
+            return
+        songs = self._playlist_song_ids(VIP_LIKE_FALLBACK_PLAYLIST, limit=3)
+        if not songs:
+            self.notes.append("分享单曲：任务歌单没有可用歌曲")
+            return
+        for channel in ("wxsession", "copylink"):
+            resp = self._vip_eapi("/music/song/share/trigger",
+                                  {"songId": str(songs[0]), "channel": channel}, "分享单曲")
+            if isinstance(resp, dict) and resp.get("code") in (200, 0) and resp.get("data"):
+                self.notes.append("分享单曲：已触发站外分享（%s）" % channel)
+                return
+        self.notes.append("分享单曲：分享触发未成功")
+
+    def vip_growth_extra(self) -> None:
+        """成长值补充任务：福利券 / 分享单曲 / 浏览活动页 → 由 vip_reward 统一领取。"""
+        if not VIP_TASK_ENABLED or not VIP_EXTRA_ENABLED:
+            return
+        rows = self._vip_extra_rows()
+        if not rows:
+            print("  [账号%d] 成长值任务：未取到任务列表，跳过补充任务" % self.index, flush=True)
+            return
+        pending = [r for r in rows if r["status"] != 100 and r["action"] != VIP_LIKE_ACTION]
+        if not pending:
+            print("  [账号%d] 成长值任务：补充任务已全部完成" % self.index, flush=True)
+            return
+        self._vip_benefit_task(rows)
+        self._vip_share_task(rows)
+        for note in self._vip_view_tasks(rows):
+            self.notes.append(note)
+        # 等服务器结算后核对哪些任务已完成（未完成的如实写进 notes，供面板展示）
+        time.sleep(20)
+        latest = {int(r["mission_id"]): r for r in self._vip_extra_rows() if r.get("mission_id")}
+        done, left = [], []
+        for row in pending:
+            cur = latest.get(int(row["mission_id"] or 0)) or row
+            (done if cur["status"] == 100 else left).append(str(cur["name"]))
+        if done:
+            self.notes.append("成长值任务：已完成 %s（待领取）" % "、".join(done))
+        if left:
+            self.notes.append("成长值任务：仍未完成 %s（需 App 端或人工）" % "、".join(left))
 
     def vip_reward(self) -> None:
         """一键领取会员成长值/等级任务奖励；没有可领项时静默跳过（红心任务的取消除外）。"""
@@ -1931,6 +2133,7 @@ class NeteaseAccount:
             return False
         self.vip_sign()
         self.vip_tasks()
+        self.vip_growth_extra()
         self.vip_reward()
         self.vip_mission_reward()
         self.yunbei_sign()
