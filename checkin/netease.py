@@ -743,9 +743,10 @@ class NeteaseAccount:
             self.notes.append(note)
 
     # ── 黑胶成长值补充任务：福利券 / 分享单曲 / 浏览活动页 ──────────────────
-    # 接口来源：2027-01-01 云端实测（eapi / weapi 直连，部分页面浏览走 App WebView 同款
-    # /weapi/middle/page/view/report 上报）。已确认可完成：福利券、分享单曲、云贝中心；
-    # 其余浏览类任务按同一机制上报，服务端不认也不影响已确认的任务。
+    # 接口来源：2027-01-01 云端实测（eapi / weapi 直连，页面浏览走 App WebView 同款
+    # /weapi/middle/page/view/report 上报）。已确认可完成并到账：福利券、分享单曲、
+    # 云贝中心、AI 调音大师（延迟 1~2 轮结算）；未完成的开机启动图 / 小红书关注 /
+    # 每日听 VIP 歌仍按同一机制上报，服务端不认也不影响已确认的任务。
 
     def _vip_eapi(self, path: str, payload: dict, label: str) -> dict:
         """eapi 直连（interface3）：自动补 e_r/header/deviceId 等通用字段。"""

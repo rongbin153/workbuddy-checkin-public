@@ -60,12 +60,12 @@
 | 福利券（免费领福利） | +2 | 每周 | eapi `/vipnewcenter/app/benefitcenter/benefits/category/list`（category=1291816）→ `/vipcenter/benefits/get` 领未领免费券，并上报一次浏览 | ✅ 完成并到账 |
 | 分享单曲到站外 | +2 | 每周 | eapi `/music/song/share/trigger`（songId=会员雷达歌单第一首，channel=wxsession，失败退 copylink），并上报一次浏览 | ✅ 完成并到账 |
 | 云贝互相导流（浏览云贝中心） | +2 | 每周 | weapi `/weapi/middle/page/view/report`：viewStart → 模拟停留 15 秒 → viewEnd（pageCode 由 jumpUrl 的 component/route 推导） | ✅ 完成并到账 |
-| 查看 AI 调音大师 | +2 | 每周 | 同上浏览上报（pageCode `music_vip_sound_effect_detail` 等） | ❌ 未计入 |
+| 查看 AI 调音大师 | +2 | 每周 | 同上浏览上报（pageCode `music_vip_sound_effect_detail` 等，会同时发 path 推导的连字符/下划线候选） | ✅ 完成并到账（次日/下轮领取时计入，有延迟） |
 | 设置开机启动图 | +3 | 每周 | 同上浏览上报 | ❌ 未计入（App 端 `startup.set` 原生设置） |
 | 关注网易云会员 / 装扮bot 小红书 | 各 +2 | 长期 | 同上浏览上报 | ❌ 未计入（需真实关注） |
 | 每日听 3 首 VIP 歌曲 | +3 | 每日 | 已试：播放地址+拉流+等满时长 + eapi trialsong listen / refill listen / scrobble v1 / 旧 scrobble | ❌ 未计入（需客户端真实播放） |
 
-以上任务变为 `missionStatus=100` 后，由 `vip_reward()` 的 `/vip/growthpoint/getall` 统一入账（2027-01-01 实测到账 +6：领取福利券 +2、浏览活动页面 +2、任务获取 +2，成长值 373→379）。
+以上任务变为 `missionStatus=100` 后，由 `vip_reward()` 的 `/vip/growthpoint/getall` 统一入账（2027-01-01 实测到账 +8：领取福利券 +2、浏览活动页面 +2、任务获取 +2、查看 AI 调音大师 +2；当天成长值 370→381，今日成长值 +23）。浏览类任务的服务端结算有延迟（约 1～2 轮运行后生效），未完成项次日会继续自动重试。
 
 ## 维护
 
