@@ -92,7 +92,7 @@
 - 在线版（GitHub Pages，手机也能看）：https://rongbin153.github.io/workbuddy-checkin-public/
 - 本地版：`workbuddy-checkin-public/docs/index.html`（内嵌离线快照，打开时自动从 GitHub 拉取最新 `status/status.json`）
 - 数据链路：
-  - `.github/workflows/monitor.yml` 每 2 小时刷新（北京时间奇数点 20 分，09:20 能覆盖 08:00 签到与 08:15 WorkBuddy）；运行 `scripts/collect_status.py` 生成 `status/status.json` 与 `status/daily_history.json` 并自动提交回仓库；
+  - `.github/workflows/monitor.yml` 每天 08:25 先刷新一次（覆盖 08:00 签到与 08:15 WorkBuddy，让早 8 点结果尽快上屏），之后每 2 小时刷新（北京时间奇数点 20 分，09:20 起）；运行 `scripts/collect_status.py` 生成 `status/status.json` 与 `status/daily_history.json` 并自动提交回仓库；
   - 豆包本机任务在 08:00 运行后主动发布 `status/doubao_daily.json` 并触发一次 monitor 刷新。
 - 数据模型（v2，按「天」看结果）：
   - 每个平台一张卡：**今日状态**（今日成功 / 部分失败 / 今日失败 / 待运行）、**昨日对比**（昨日成功 / 昨日失败 / 较昨日恢复 / 较昨日变差 / 首次记录）、**今日获得 + 当前余额**（每卡 3 个关键指标）、任务检查项、失败明细（红色块单独列出）、近 7 天结果条；
