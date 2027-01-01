@@ -86,7 +86,7 @@
 
 - 云端执行：`.github/workflows/douyin.yml` 每天 23:15（北京）触发 → 还原登录态 → 等待到 23:26 → `scripts/douyin_spark.py` 扫描私信会话并按规则补发 → `scripts/douyin_publish.py` 合并进 `status/douyin_streak.json` → 提交并触发 monitor 刷新；本机不需要开机。
 - 登录（只需一次，掉线时重来）：双击 `D:/programfiles/douyin-spark/登录抖音.vbs`（无黑框，弹出 Edge）→ 用抖音 App 扫码 → 登录成功后自动把登录态加密上传到 Secret `DOUYIN_STORAGE_B64` → 自动做一次「只检测不发送」的扫描，打开本地火花列表 `report.html` 并发布到面板。
-- 部署目录（仅登录/调试工具）：`D:/programfiles/douyin-spark/`：`douyin_spark.py`（核心）、`login_flow.py`（登录 + 上传 + 检测）、`upload_state.py`（写 Secret）、`report.py`（生成火花列表 HTML）、`run_daily.py`（本机检测入口）、`登录抖音.vbs`、`立即检测.vbs`、`dryrun.bat`。原每天 23:30 的本机计划任务 `DouyinSparkDaily` 已删除。
+- 部署目录（仅保留登录工具）：`D:/programfiles/douyin-spark/`：`douyin_spark.py`（核心）、`login_flow.py`（登录 + 上传 Secret + 检测）、`upload_state.py`（写 Secret）、`publish_result.py`（发布首次检测结果）、`report.py`（生成火花列表 HTML）、`登录抖音.vbs`、`config.json`、`gh_token.txt`。旧本机方案（计划任务 `DouyinSparkDaily`、`run_daily.py`、`立即检测.vbs`、`dryrun.bat`、`ledger.json`、`profile/`、`runtime/` 等）已全部删除，本机不再定时运行也不再发送。
 - 火花规则：双方连续互发 3 天点亮；之后每天双方各至少发 1 条，当天 24:00 前没完成 → 火花熄灭（断）；断火当天再发也救不回，首次断火后连续互发 3 天可重燃（部分天数有 1~7 天恢复窗口），超过约 6~7 天标识消失。
 - 状态判定：会话行火花图标亮 = `lit`（今日已续）；灰 = `dim`（今天还没完成双向互动，还活着）；熄灭/文字标记、或昨天有记录今天标识消失、或天数骤降 = `broken`（已断）；「火花即将熄灭」只是提醒文案，按 `dim` 处理。
 - 决策（`decide()`）：
@@ -104,7 +104,8 @@
 - 技术实现：云端用 Playwright headless Chromium + `runtime/douyin/storage_state.json` 还原登录态；本机扫码用系统 Edge（`channel=msedge`，有头，`profile/` 持久目录）；只操作 `https://www.douyin.com/chat` 网页版私信；虚拟滚动扫描全部会话；打开「灰火」会话读 `div[data-message-server-id]` 消息行，按气泡左右半区判发送者、按时间标签判是否今日；发送以「输入框清空」确认；每天每人最多一条；发送前实时判断是否在 23:25~23:59 窗口内。
 - 数据面板：主面板第 5 张卡「抖音火花」（今日已续 / 自动补发 / 火花总数 + 每个好友一行 + 断火/失败红块 + 昨日对比，卡片底部有「火花列表 ↗」入口）；完整列表是独立页 `docs/douyin.html`：顶部汇总 KPI、今日火花列表表（好友 / 火花状态·天数 / 今日我发 / 今日对方发 / 结果 / 说明 / 发出的消息）、最近 30 天记录（点击切换查看）；离线有内嵌快照，在线自动拉取最新 `status/douyin_streak.json`。
 - 登录失效：面板显示「登录失效：需要重新扫码登录（双击 登录抖音.vbs）」，双击 `D:/programfiles/douyin-spark/登录抖音.vbs` 重新扫码即可（登录态自动上传，无需手动改 Secret）。
-- 限制：GitHub Actions 的 cron 可能延迟数分钟（已提前到 23:15 触发并等到 23:26 再扫描，一般 23:30~23:50 完成；若 23:59 后才开始扫描，脚本按时间窗跳过发送并记录）；云端出口是数据中心 IP，若抖音触发风控/验证码会表现为「等待会话列表超时」，看 Actions 日志，必要时可回退本机 `run_daily.py` 运行。
+- 补发文案（固定）：`模块检测到未续火花，已自动发送本消息续火花，祝您生活愉快！`（本机 `config.json` 与脚本默认模板、云端 `scripts/douyin_spark.py` 默认模板一致）。
+- 限制：GitHub Actions 的 cron 可能延迟数分钟（已提前到 23:15 触发并等到 23:26 再扫描，一般 23:30~23:50 完成；若 23:59 后才开始扫描，脚本按时间窗跳过发送并记录）；云端出口是数据中心 IP，若抖音触发风控/验证码会表现为「等待会话列表超时」，看 Actions 日志，先重新扫码一次，仍有问题再排查选择器。
 - 离线自检：`python scripts/douyin_spark.py --selftest`（决策表/时间解析 36 项全过）。
 
 ## 维护

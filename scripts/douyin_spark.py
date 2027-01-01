@@ -88,14 +88,10 @@ DEFAULT_CONFIG = {
     "include_only": [],
     "friends": {},
     "message_templates": [
-        "来续火花啦🔥",
-        "今日火花续上✨",
-        "续个火花，晚安～",
-        "滴～火花打卡🔥",
-        "火花不能断呀🔥",
+        "模块检测到未续火花，已自动发送本消息续火花，祝您生活愉快！",
     ],
     "relight_templates": [
-        "火花断啦，我们重新续上吧～",
+        "模块检测到未续火花，已自动发送本消息续火花，祝您生活愉快！",
     ],
 }
 
@@ -958,7 +954,7 @@ class Bot:
 def _pick_template(cfg: dict, name: str, days: int, relight: bool = False) -> str:
     friend_cfg = (cfg.get("friends") or {}).get(name) or {}
     key = "relight_templates" if relight else "message_templates"
-    tpls = friend_cfg.get(key) or friend_cfg.get("messages") or cfg.get(key) or ["续个火花🔥"]
+    tpls = friend_cfg.get(key) or friend_cfg.get("messages") or cfg.get(key) or ["模块检测到未续火花，已自动发送本消息续火花，祝您生活愉快！"]
     if isinstance(tpls, str):
         tpls = [tpls]
     tpl = random.choice(list(tpls))

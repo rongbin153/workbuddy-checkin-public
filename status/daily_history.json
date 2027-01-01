@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated_at": "2027-01-01 23:34:23",
+ "updated_at": "2027-01-01 23:26:49",
  "days": {
   "2027-01-01": {
    "workbuddy": {
@@ -14,7 +14,7 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-01 23:34:23"
+    "updated_at": "2027-01-01 23:26:49"
    },
    "netease": {
     "ok": false,
@@ -32,7 +32,7 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-01 23:34:23"
+    "updated_at": "2027-01-01 23:26:49"
    },
    "bilibili": {
     "ok": true,
@@ -45,7 +45,7 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-01 23:34:23"
+    "updated_at": "2027-01-01 23:26:49"
    },
    "doubao": {
     "ok": true,
@@ -58,30 +58,14 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-01 23:34:23"
+    "updated_at": "2027-01-01 23:26:49"
    },
    "douyin": {
     "ok": false,
-    "state": "warn",
-    "summary": "[演练] 已续 18 · 我新发 0 · 等对方 0 · 已断 4",
-    "rewards": [
-     {
-      "label": "今日已续",
-      "value": "18",
-      "unit": "人"
-     },
-     {
-      "label": "自动补发",
-      "value": "0",
-      "unit": "条"
-     },
-     {
-      "label": "火花总数",
-      "value": "22",
-      "unit": "个"
-     }
-    ],
-    "updated_at": "2027-01-01 23:34:23"
+    "state": "fail",
+    "summary": "登录失效：需要重新扫码登录（双击 D:/programfiles/douyin-spark/登录抖音.vbs）",
+    "rewards": [],
+    "updated_at": "2027-01-01 23:26:49"
    }
   }
  }
