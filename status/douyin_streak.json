@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "updated_at": "2027-01-01 23:02:15",
+ "days": {
+  "2027-01-01": {
+   "date": "2027-01-01",
+   "at": "23:02",
+   "ok": false,
+   "state": "fail",
+   "status": "need_login",
+   "summary": "登录失效：需要重新扫码登录（双击 login.bat）",
+   "counts": {},
+   "friends": [],
+   "issues": [
+    "未登录（页面为扫码登录弹层）"
+   ],
+   "error": "未登录（页面为扫码登录弹层）",
+   "elapsed_s": 10.4,
+   "updated_at": "2027-01-01 23:02:15"
+  }
+ }
+}
