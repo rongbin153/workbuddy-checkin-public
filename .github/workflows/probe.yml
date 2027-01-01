@@ -41,4 +41,4 @@ jobs:
           exit 1
 
       - name: Run probe
-        run: python scripts/probe_vip_try3.py
+        run: python scripts/probe_vip_try4.py
