@@ -1,557 +1,610 @@
 {
- "schema": 1,
- "generated_at": "2027-01-01 06:52:06",
- "generated_at_iso": "2027-01-01T06:52:06.717923+08:00",
- "repo": "rongbin153/workbuddy-checkin-public",
- "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
- "summary": {
-  "total": 4,
-  "ok": 3,
-  "warn": 0,
-  "down": 0,
-  "paused": 1,
-  "alerts_danger": 0,
-  "alerts_warn": 0
- },
- "alerts": [
-  {
-   "level": "info",
-   "title": "豆包签到已搁置",
-   "detail": "云端识别到「每日签到 +200 额度」任务，但活动页要求官方电脑客户端，网页/脚本领取被活动端拒绝（页面提示“签到失败，请稍后重试”），且活动页将于 1 月 15 日下线。",
-   "fix": "按你的决定先不处理；后续可改用电脑版客户端方案或等豆包换新入口。",
-   "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024577050",
-   "platform": "豆包"
-  }
- ],
- "platforms": [
-  {
-   "id": "workbuddy",
-   "name": "WorkBuddy",
-   "emoji": "⚡",
-   "subtitle": "积分签到 + 小小熊成长中心",
-   "status": "ok",
-   "status_text": "运行正常",
-   "workflow": {
-    "file": "checkin.yml",
-    "name": "WorkBuddy 每日自动签到与成长中心",
-    "url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkin.yml"
-   },
-   "schedule_text": "每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15（北京时间）",
-   "next_run_at": "2027-01-01 08:15:00",
-   "last_run": {
-    "id": 53011371198,
-    "event": "workflow_dispatch",
-    "event_text": "手动触发",
-    "title": "WorkBuddy 每日自动签到与成长中心",
-    "status": "completed",
-    "conclusion": "success",
-    "created_at": "2027-01-01 01:48:31",
-    "created_at_iso": "2027-01-01T01:48:31+08:00",
-    "duration_s": 35,
-    "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53011371198"
-   },
-   "metric_run_id": 53011371198,
-   "metrics": [
-    {
-     "label": "可用积分余额",
-     "value": "4125",
-     "unit": "积分",
-     "tone": "primary"
-    },
-    {
-     "label": "本次获得",
-     "value": "+300",
-     "unit": "积分",
-     "tone": "good"
-    },
-    {
-     "label": "连续签到",
-     "value": "1",
-     "unit": "天",
-     "tone": "normal"
-    },
-    {
-     "label": "累计签到积分",
-     "value": "100",
-     "unit": "积分",
-     "tone": "normal"
-    }
-   ],
-   "checks": [
-    {
-     "label": "每日签到",
-     "state": "ok",
-     "detail": "今日已签到（幂等跳过）"
-    },
-    {
-     "label": "成长中心",
-     "state": "ok",
-     "detail": "今日已签过（今日 +100，连续 1 天，累计 100 积分）；领取任务「关注「腾讯 WorkBuddy」公众号与视频号」失败：需先领养 Buddy 后才能完成；领取任务「体验 WorkBuddy 「发现应用」」失败：需先领养 Buddy 后才能完成；领任务奖「领取一只 Buddy」+credit300+energy8；派 Buddy 去"
-    },
-    {
-     "label": "待完成活动",
-     "state": "info",
-     "detail": "有 3 项需要真人操作（不影响自动签到）"
-    }
-   ],
-   "todos": [
-    {
-     "title": "体验「媒体工作助理」专家",
-     "reward": "+50 积分"
-    },
-    {
-     "title": "体验「采访素材整理」技能",
-     "reward": "+50 积分"
-    },
-    {
-     "title": "下载桌面端体验「内容发布排期」灵感",
-     "reward": "+100 积分"
-    }
-   ],
-   "credential": {
-    "label": "WB_REFRESH_TOKEN",
-    "updated_at": "2026-12-31T17:45:47Z",
-    "ttl_days": 60,
-    "note": "WorkBuddy 长效令牌（约 60 天有效）。重新登录后在本机重跑 scripts/sync_token_to_github.py 即可续期。",
-    "age_days": 0.2,
-    "remain_days": 59.8,
-    "percent_used": 0
-   },
-   "history": [
-    {
-     "id": 53011371198,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 01:48:31",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53011371198"
-    },
-    {
-     "id": 53011014465,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 01:46:00",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53011014465"
-    }
-   ],
-   "alerts": [],
-   "run_note": "运行模式：真实签到 + 小小熊成长中心（幂等，已签到不会重复领）。"
+  "schema": 1,
+  "generated_at": "2027-01-01 14:52:07",
+  "generated_at_iso": "2027-01-01T14:52:07.126045+08:00",
+  "repo": "rongbin153/workbuddy-checkin-public",
+  "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
+  "summary": {
+    "total": 4,
+    "ok": 3,
+    "warn": 0,
+    "down": 0,
+    "paused": 1,
+    "alerts_danger": 0,
+    "alerts_warn": 0
   },
-  {
-   "id": "netease",
-   "name": "网易云音乐",
-   "emoji": "🎵",
-   "subtitle": "黑胶乐签 · 云贝签到 · 云贝任务",
-   "status": "ok",
-   "status_text": "运行正常",
-   "workflow": {
-    "file": "checkinhub.yml",
-    "name": "CheckinHub 每日签到（网易云 / B站）",
-    "url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkinhub.yml"
-   },
-   "schedule_text": "每天 12:00（北京时间）",
-   "next_run_at": "2027-01-01 12:00:00",
-   "last_run": {
-    "id": 53050604520,
-    "event": "workflow_dispatch",
-    "event_text": "手动触发",
-    "title": "CheckinHub 每日签到（网易云 / B站）",
-    "status": "completed",
-    "conclusion": "success",
-    "created_at": "2027-01-01 06:45:51",
-    "created_at_iso": "2027-01-01T06:45:51+08:00",
-    "duration_s": 58,
-    "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53050604520"
-   },
-   "metric_run_id": 53050604520,
-   "metrics": [
+  "alerts": [
     {
-     "label": "黑胶成长值",
-     "value": "373",
-     "unit": "",
-     "tone": "primary"
-    },
-    {
-     "label": "今日成长值",
-     "value": "+15",
-     "unit": "",
-     "tone": "good"
-    },
-    {
-     "label": "今日云贝收益",
-     "value": "+0",
-     "unit": "云贝",
-     "tone": "good"
-    },
-    {
-     "label": "连签抽奖",
-     "value": "—",
-     "unit": "云贝",
-     "tone": "primary"
-    },
-    {
-     "label": "今日成功",
-     "value": "3",
-     "unit": "项",
-     "tone": "normal"
-    },
-    {
-     "label": "失败",
-     "value": "0",
-     "unit": "项",
-     "tone": "normal"
+      "level": "info",
+      "title": "豆包签到已搁置",
+      "detail": "云端识别到「每日签到 +200 额度」任务，但活动页要求官方电脑客户端，网页/脚本领取被活动端拒绝（页面提示“签到失败，请稍后重试”），且活动页将于 1 月 15 日下线。",
+      "fix": "按你的决定先不处理；后续可改用电脑版客户端方案或等豆包换新入口。",
+      "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024577050",
+      "platform": "豆包"
     }
-   ],
-   "checks": [
+  ],
+  "platforms": [
     {
-     "label": "账号",
-     "state": "ok",
-     "detail": "昵称：莲蓉包里要放斌糖呀"
+      "id": "workbuddy",
+      "name": "WorkBuddy",
+      "emoji": "⚡",
+      "subtitle": "积分签到 + 小小熊成长中心",
+      "status": "ok",
+      "status_text": "运行正常",
+      "workflow": {
+        "file": "checkin.yml",
+        "name": "WorkBuddy 每日自动签到与成长中心",
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkin.yml"
+      },
+      "schedule_text": "每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15（北京时间）",
+      "next_run_at": "2027-01-01 16:15:00",
+      "last_run": {
+        "id": 53092932752,
+        "event": "schedule",
+        "event_text": "定时触发",
+        "title": "WorkBuddy 每日自动签到与成长中心",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2027-01-01 13:12:32",
+        "created_at_iso": "2027-01-01T13:12:32+08:00",
+        "duration_s": 27,
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53092932752"
+      },
+      "metric_run_id": 53092932752,
+      "metrics": [
+        {
+          "label": "可用积分余额",
+          "value": "3895",
+          "unit": "积分",
+          "tone": "primary"
+        },
+        {
+          "label": "本次获得",
+          "value": "+0",
+          "unit": "积分",
+          "tone": "good"
+        },
+        {
+          "label": "连续签到",
+          "value": "1",
+          "unit": "天",
+          "tone": "normal"
+        },
+        {
+          "label": "累计签到积分",
+          "value": "100",
+          "unit": "积分",
+          "tone": "normal"
+        }
+      ],
+      "checks": [
+        {
+          "label": "每日签到",
+          "state": "ok",
+          "detail": "今日已签到（幂等跳过）"
+        },
+        {
+          "label": "成长中心",
+          "state": "ok",
+          "detail": "今日已签过（今日 +100，连续 1 天，累计 100 积分）"
+        },
+        {
+          "label": "待完成活动",
+          "state": "info",
+          "detail": "有 3 项需要真人操作（不影响自动签到）"
+        }
+      ],
+      "todos": [
+        {
+          "title": "体验「媒体工作助理」专家",
+          "reward": "+50 积分"
+        },
+        {
+          "title": "体验「采访素材整理」技能",
+          "reward": "+50 积分"
+        },
+        {
+          "title": "下载桌面端体验「内容发布排期」灵感",
+          "reward": "+100 积分"
+        }
+      ],
+      "credential": {
+        "label": "WB_REFRESH_TOKEN",
+        "updated_at": "2026-12-31T17:45:47Z",
+        "ttl_days": 60,
+        "note": "WorkBuddy 长效令牌（约 60 天有效）。重新登录后在本机重跑 scripts/sync_token_to_github.py 即可续期。",
+        "age_days": 0.5,
+        "remain_days": 59.5,
+        "percent_used": 1
+      },
+      "history": [
+        {
+          "id": 53092932752,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 13:12:32",
+          "event": "schedule",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53092932752"
+        },
+        {
+          "id": 53068752840,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 09:23:52",
+          "event": "schedule",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53068752840"
+        },
+        {
+          "id": 53011371198,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 01:48:31",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53011371198"
+        },
+        {
+          "id": 53011014465,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 01:46:00",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53011014465"
+        }
+      ],
+      "alerts": [],
+      "run_note": "运行模式：真实签到 + 小小熊成长中心（幂等，已签到不会重复领）。"
     },
     {
-     "label": "红心任务",
-     "state": "ok",
-     "detail": "2027-01-01：红心 3 首 → 领取 +3 → 已取消临时红心 2 首（2027-01-02 复核是否扣回）"
+      "id": "netease",
+      "name": "网易云音乐",
+      "emoji": "🎵",
+      "subtitle": "黑胶乐签 · 云贝签到 · 云贝任务",
+      "status": "ok",
+      "status_text": "运行正常",
+      "workflow": {
+        "file": "checkinhub.yml",
+        "name": "CheckinHub 每日签到（网易云 / B站）",
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkinhub.yml"
+      },
+      "schedule_text": "每天 12:00（北京时间）",
+      "next_run_at": "2027-01-02 12:00:00",
+      "last_run": {
+        "id": 53102859319,
+        "event": "workflow_dispatch",
+        "event_text": "手动触发",
+        "title": "CheckinHub 每日签到（网易云 / B站）",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2027-01-01 14:49:09",
+        "created_at_iso": "2027-01-01T14:49:09+08:00",
+        "duration_s": 131,
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53102859319"
+      },
+      "metric_run_id": 53102859319,
+      "metrics": [
+        {
+          "label": "黑胶成长值",
+          "value": "381",
+          "unit": "",
+          "tone": "primary"
+        },
+        {
+          "label": "今日成长值",
+          "value": "+23",
+          "unit": "",
+          "tone": "good"
+        },
+        {
+          "label": "今日云贝收益",
+          "value": "+660",
+          "unit": "云贝",
+          "tone": "good"
+        },
+        {
+          "label": "连签抽奖",
+          "value": "—",
+          "unit": "云贝",
+          "tone": "primary"
+        },
+        {
+          "label": "今日成功",
+          "value": "3",
+          "unit": "项",
+          "tone": "normal"
+        },
+        {
+          "label": "失败",
+          "value": "0",
+          "unit": "项",
+          "tone": "normal"
+        }
+      ],
+      "checks": [
+        {
+          "label": "账号",
+          "state": "ok",
+          "detail": "昵称：莲蓉包里要放斌糖呀"
+        },
+        {
+          "label": "红心任务",
+          "state": "ok",
+          "detail": "2027-01-01：红心 3 首 → 领取 +3 → 已取消临时红心 2 首（2027-01-02 复核是否扣回）"
+        },
+        {
+          "label": "红心策略",
+          "state": "ok",
+          "detail": "红心 3 首 → 服务端进度 3/3 → 一键领取并核验 +3 到账 → 取消临时红心（次日复核不扣回；历史用过的歌不复用）"
+        },
+        {
+          "label": "黑胶乐签",
+          "state": "ok",
+          "detail": "黑胶乐签：成功"
+        },
+        {
+          "label": "成长值任务",
+          "state": "info",
+          "detail": "成长值任务：已完成 福利券、查看AI调音大师、分享单曲到站外、云贝互相导流任务；未完成 设置开机启动图、关注网易云会员小红书账号、关注装扮bot小红书账号、每日听3首VIP歌曲（接口方式暂不可自动完成）"
+        },
+        {
+          "label": "会员任务奖励",
+          "state": "ok",
+          "detail": "会员任务奖励：今日已领过（+0 成长值）"
+        },
+        {
+          "label": "云贝签到",
+          "state": "ok",
+          "detail": "云贝签到：成功"
+        },
+        {
+          "label": "云贝任务",
+          "state": "warn",
+          "detail": "云贝任务：1 个已完成但领取失败"
+        },
+        {
+          "label": "预约领云贝",
+          "state": "info",
+          "detail": "预约领云贝：今日已预约（明日 +188）"
+        },
+        {
+          "label": "已关闭项",
+          "state": "muted",
+          "detail": "听歌打卡 / 免费听 / 小众听歌（按你的要求不执行）"
+        }
+      ],
+      "todos": [],
+      "credential": {
+        "label": "NETEASE_ACCOUNTS",
+        "updated_at": "2026-12-31T19:01:45Z",
+        "ttl_days": 30,
+        "note": "网易云 MUSIC_U Cookie。失效后重新登录网页版复制整行 Cookie，写入 Secret 即可。",
+        "age_days": 0.5,
+        "remain_days": 29.5,
+        "percent_used": 2
+      },
+      "history": [
+        {
+          "id": 53102859319,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 14:49:09",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53102859319"
+        },
+        {
+          "id": 53102594483,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 14:46:33",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53102594483"
+        },
+        {
+          "id": 53090921013,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 12:52:28",
+          "event": "schedule",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53090921013"
+        },
+        {
+          "id": 53050604520,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 06:45:51",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53050604520"
+        },
+        {
+          "id": 53046193170,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 06:09:15",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53046193170"
+        },
+        {
+          "id": 53043490740,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:47:00",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53043490740"
+        },
+        {
+          "id": 53042664055,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:40:14",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042664055"
+        },
+        {
+          "id": 53042286600,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:37:08",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042286600"
+        }
+      ],
+      "alerts": [],
+      "run_note": "精简模式：只做乐签/云贝签到/云贝任务，听歌打卡与免费听已关闭。"
     },
     {
-     "label": "红心策略",
-     "state": "ok",
-     "detail": "红心 3 首 → 服务端进度 3/3 → 一键领取并核验 +3 到账 → 取消临时红心（次日复核不扣回；历史用过的歌不复用）"
+      "id": "bilibili",
+      "name": "B站",
+      "emoji": "📺",
+      "subtitle": "每日经验 · 观看/分享 · 银瓜子换硬币",
+      "status": "ok",
+      "status_text": "运行正常",
+      "workflow": {
+        "file": "checkinhub.yml",
+        "name": "CheckinHub 每日签到（网易云 / B站）",
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkinhub.yml"
+      },
+      "schedule_text": "每天 12:00（北京时间）",
+      "next_run_at": "2027-01-02 12:00:00",
+      "last_run": {
+        "id": 53102859319,
+        "event": "workflow_dispatch",
+        "event_text": "手动触发",
+        "title": "CheckinHub 每日签到（网易云 / B站）",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2027-01-01 14:49:09",
+        "created_at_iso": "2027-01-01T14:49:09+08:00",
+        "duration_s": 131,
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53102859319"
+      },
+      "metric_run_id": 53102859319,
+      "metrics": [
+        {
+          "label": "今日经验",
+          "value": "+0",
+          "unit": "经验",
+          "tone": "good"
+        },
+        {
+          "label": "今日成功",
+          "value": "0",
+          "unit": "项",
+          "tone": "normal"
+        },
+        {
+          "label": "失败",
+          "value": "0",
+          "unit": "项",
+          "tone": "normal"
+        },
+        {
+          "label": "大会员",
+          "value": "—",
+          "unit": "",
+          "tone": "normal"
+        }
+      ],
+      "checks": [
+        {
+          "label": "已关闭项",
+          "state": "muted",
+          "detail": "投币 / 粉丝牌点亮（按你的要求不执行）"
+        }
+      ],
+      "todos": [],
+      "credential": {
+        "label": "BILIBILI_ACCOUNTS",
+        "updated_at": "2026-12-31T19:01:47Z",
+        "ttl_days": 30,
+        "note": "B站 SESSDATA Cookie。失效后重新登录复制整行 Cookie，写入 Secret 即可。",
+        "age_days": 0.5,
+        "remain_days": 29.5,
+        "percent_used": 2
+      },
+      "history": [
+        {
+          "id": 53102859319,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 14:49:09",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53102859319"
+        },
+        {
+          "id": 53102594483,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 14:46:33",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53102594483"
+        },
+        {
+          "id": 53090921013,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 12:52:28",
+          "event": "schedule",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53090921013"
+        },
+        {
+          "id": 53050604520,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 06:45:51",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53050604520"
+        },
+        {
+          "id": 53046193170,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 06:09:15",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53046193170"
+        },
+        {
+          "id": 53043490740,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:47:00",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53043490740"
+        },
+        {
+          "id": 53042664055,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:40:14",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042664055"
+        },
+        {
+          "id": 53042286600,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 05:37:08",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042286600"
+        }
+      ],
+      "alerts": [],
+      "run_note": "精简模式：观看视频 + 分享视频 + 银瓜子换硬币，不投币、不点粉丝牌。"
     },
     {
-     "label": "黑胶乐签",
-     "state": "ok",
-     "detail": "黑胶乐签：成功"
-    },
-    {
-     "label": "会员任务奖励",
-     "state": "ok",
-     "detail": "会员任务奖励：今日已领过（+0 成长值）"
-    },
-    {
-     "label": "云贝签到",
-     "state": "ok",
-     "detail": "云贝签到：成功"
-    },
-    {
-     "label": "预约领云贝",
-     "state": "info",
-     "detail": "预约领云贝：今日已预约（明日 +188）"
-    },
-    {
-     "label": "开宝箱",
-     "state": "info",
-     "detail": "开宝箱：+100 云贝"
-    },
-    {
-     "label": "已关闭项",
-     "state": "muted",
-     "detail": "听歌打卡 / 免费听 / 小众听歌（按你的要求不执行）"
+      "id": "doubao",
+      "name": "豆包",
+      "emoji": "💬",
+      "subtitle": "每日签到领额度（已搁置）",
+      "status": "paused",
+      "status_text": "已搁置",
+      "workflow": {
+        "file": "doubaowork.yml",
+        "name": "豆包每日签到（豆包工作 / 天天领额度）",
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/doubaowork.yml"
+      },
+      "schedule_text": "每天 00:10（北京时间，已搁置）",
+      "next_run_at": "",
+      "last_run": {
+        "id": 53024577050,
+        "event": "workflow_dispatch",
+        "event_text": "手动触发",
+        "title": "豆包每日签到（豆包工作 / 天天领额度）",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2027-01-01 03:22:09",
+        "created_at_iso": "2027-01-01T03:22:09+08:00",
+        "duration_s": 52,
+        "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024577050"
+      },
+      "metric_run_id": 53024577050,
+      "metrics": [
+        {
+          "label": "可领额度",
+          "value": "200",
+          "unit": "额度",
+          "tone": "muted"
+        },
+        {
+          "label": "当前状态",
+          "value": "待定",
+          "unit": "",
+          "tone": "muted"
+        },
+        {
+          "label": "活动页",
+          "value": "1/15",
+          "unit": "下线",
+          "tone": "muted"
+        }
+      ],
+      "checks": [
+        {
+          "label": "方案状态",
+          "state": "info",
+          "detail": "已搁置，等你后续决定（电脑客户端方案 / 换新入口）"
+        }
+      ],
+      "todos": [],
+      "credential": {
+        "label": "DOUBAOWORK_COOKIE",
+        "updated_at": "2026-12-31T19:16:12Z",
+        "ttl_days": 30,
+        "note": "豆包网页 Cookie。当前方案被官方活动页拦截，等后续改用电脑客户端/新入口后再处理。",
+        "age_days": 0.5,
+        "remain_days": 29.5,
+        "percent_used": 2
+      },
+      "history": [
+        {
+          "id": 53024577050,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 03:22:09",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024577050"
+        },
+        {
+          "id": 53024221349,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 03:19:37",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024221349"
+        },
+        {
+          "id": 53024079024,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 03:18:34",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024079024"
+        },
+        {
+          "id": 53023856534,
+          "conclusion": "failure",
+          "status": "completed",
+          "created_at": "2027-01-01 03:16:55",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53023856534"
+        },
+        {
+          "id": 53023790276,
+          "conclusion": "success",
+          "status": "completed",
+          "created_at": "2027-01-01 03:16:24",
+          "event": "workflow_dispatch",
+          "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53023790276"
+        }
+      ],
+      "alerts": [
+        {
+          "level": "info",
+          "title": "豆包签到已搁置",
+          "detail": "云端识别到「每日签到 +200 额度」任务，但活动页要求官方电脑客户端，网页/脚本领取被活动端拒绝（页面提示“签到失败，请稍后重试”），且活动页将于 1 月 15 日下线。",
+          "fix": "按你的决定先不处理；后续可改用电脑版客户端方案或等豆包换新入口。",
+          "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024577050"
+        }
+      ],
+      "run_note": "工作流仍会定时运行，但当前无法真正签到成功，可忽略其 success 结果。"
     }
-   ],
-   "todos": [],
-   "credential": {
-    "label": "NETEASE_ACCOUNTS",
-    "updated_at": "2026-12-31T19:01:45Z",
-    "ttl_days": 30,
-    "note": "网易云 MUSIC_U Cookie。失效后重新登录网页版复制整行 Cookie，写入 Secret 即可。",
-    "age_days": 0.2,
-    "remain_days": 29.8,
-    "percent_used": 1
-   },
-   "history": [
-    {
-     "id": 53050604520,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 06:45:51",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53050604520"
-    },
-    {
-     "id": 53046193170,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 06:09:15",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53046193170"
-    },
-    {
-     "id": 53043490740,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 05:47:00",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53043490740"
-    },
-    {
-     "id": 53042664055,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 05:40:14",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042664055"
-    },
-    {
-     "id": 53042286600,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 05:37:08",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042286600"
-    },
-    {
-     "id": 53021769960,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 03:01:59",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53021769960"
-    }
-   ],
-   "alerts": [],
-   "run_note": "精简模式：只做乐签/云贝签到/云贝任务，听歌打卡与免费听已关闭。"
-  },
-  {
-   "id": "bilibili",
-   "name": "B站",
-   "emoji": "📺",
-   "subtitle": "每日经验 · 观看/分享 · 银瓜子换硬币",
-   "status": "ok",
-   "status_text": "运行正常",
-   "workflow": {
-    "file": "checkinhub.yml",
-    "name": "CheckinHub 每日签到（网易云 / B站）",
-    "url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkinhub.yml"
-   },
-   "schedule_text": "每天 12:00（北京时间）",
-   "next_run_at": "2027-01-01 12:00:00",
-   "last_run": {
-    "id": 53050604520,
-    "event": "workflow_dispatch",
-    "event_text": "手动触发",
-    "title": "CheckinHub 每日签到（网易云 / B站）",
-    "status": "completed",
-    "conclusion": "success",
-    "created_at": "2027-01-01 06:45:51",
-    "created_at_iso": "2027-01-01T06:45:51+08:00",
-    "duration_s": 58,
-    "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53050604520"
-   },
-   "metric_run_id": 53050604520,
-   "metrics": [
-    {
-     "label": "今日经验",
-     "value": "+0",
-     "unit": "经验",
-     "tone": "good"
-    },
-    {
-     "label": "今日成功",
-     "value": "0",
-     "unit": "项",
-     "tone": "normal"
-    },
-    {
-     "label": "失败",
-     "value": "0",
-     "unit": "项",
-     "tone": "normal"
-    },
-    {
-     "label": "大会员",
-     "value": "—",
-     "unit": "",
-     "tone": "normal"
-    }
-   ],
-   "checks": [
-    {
-     "label": "已关闭项",
-     "state": "muted",
-     "detail": "投币 / 粉丝牌点亮（按你的要求不执行）"
-    }
-   ],
-   "todos": [],
-   "credential": {
-    "label": "BILIBILI_ACCOUNTS",
-    "updated_at": "2026-12-31T19:01:47Z",
-    "ttl_days": 30,
-    "note": "B站 SESSDATA Cookie。失效后重新登录复制整行 Cookie，写入 Secret 即可。",
-    "age_days": 0.2,
-    "remain_days": 29.8,
-    "percent_used": 1
-   },
-   "history": [
-    {
-     "id": 53050604520,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 06:45:51",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53050604520"
-    },
-    {
-     "id": 53046193170,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 06:09:15",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53046193170"
-    },
-    {
-     "id": 53043490740,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 05:47:00",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53043490740"
-    },
-    {
-     "id": 53042664055,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 05:40:14",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042664055"
-    },
-    {
-     "id": 53042286600,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 05:37:08",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53042286600"
-    },
-    {
-     "id": 53021769960,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 03:01:59",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53021769960"
-    }
-   ],
-   "alerts": [],
-   "run_note": "精简模式：观看视频 + 分享视频 + 银瓜子换硬币，不投币、不点粉丝牌。"
-  },
-  {
-   "id": "doubao",
-   "name": "豆包",
-   "emoji": "💬",
-   "subtitle": "每日签到领额度（已搁置）",
-   "status": "paused",
-   "status_text": "已搁置",
-   "workflow": {
-    "file": "doubaowork.yml",
-    "name": "豆包每日签到（豆包工作 / 天天领额度）",
-    "url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/doubaowork.yml"
-   },
-   "schedule_text": "每天 00:10（北京时间，已搁置）",
-   "next_run_at": "",
-   "last_run": {
-    "id": 53024577050,
-    "event": "workflow_dispatch",
-    "event_text": "手动触发",
-    "title": "豆包每日签到（豆包工作 / 天天领额度）",
-    "status": "completed",
-    "conclusion": "success",
-    "created_at": "2027-01-01 03:22:09",
-    "created_at_iso": "2027-01-01T03:22:09+08:00",
-    "duration_s": 52,
-    "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024577050"
-   },
-   "metric_run_id": 53024577050,
-   "metrics": [
-    {
-     "label": "可领额度",
-     "value": "200",
-     "unit": "额度",
-     "tone": "muted"
-    },
-    {
-     "label": "当前状态",
-     "value": "待定",
-     "unit": "",
-     "tone": "muted"
-    },
-    {
-     "label": "活动页",
-     "value": "1/15",
-     "unit": "下线",
-     "tone": "muted"
-    }
-   ],
-   "checks": [
-    {
-     "label": "方案状态",
-     "state": "info",
-     "detail": "已搁置，等你后续决定（电脑客户端方案 / 换新入口）"
-    }
-   ],
-   "todos": [],
-   "credential": {
-    "label": "DOUBAOWORK_COOKIE",
-    "updated_at": "2026-12-31T19:16:12Z",
-    "ttl_days": 30,
-    "note": "豆包网页 Cookie。当前方案被官方活动页拦截，等后续改用电脑客户端/新入口后再处理。",
-    "age_days": 0.1,
-    "remain_days": 29.9,
-    "percent_used": 0
-   },
-   "history": [
-    {
-     "id": 53024577050,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 03:22:09",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024577050"
-    },
-    {
-     "id": 53024221349,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 03:19:37",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024221349"
-    },
-    {
-     "id": 53024079024,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 03:18:34",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024079024"
-    },
-    {
-     "id": 53023856534,
-     "conclusion": "failure",
-     "status": "completed",
-     "created_at": "2027-01-01 03:16:55",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53023856534"
-    },
-    {
-     "id": 53023790276,
-     "conclusion": "success",
-     "status": "completed",
-     "created_at": "2027-01-01 03:16:24",
-     "event": "workflow_dispatch",
-     "url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53023790276"
-    }
-   ],
-   "alerts": [
-    {
-     "level": "info",
-     "title": "豆包签到已搁置",
-     "detail": "云端识别到「每日签到 +200 额度」任务，但活动页要求官方电脑客户端，网页/脚本领取被活动端拒绝（页面提示“签到失败，请稍后重试”），且活动页将于 1 月 15 日下线。",
-     "fix": "按你的决定先不处理；后续可改用电脑版客户端方案或等豆包换新入口。",
-     "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53024577050"
-    }
-   ],
-   "run_note": "工作流仍会定时运行，但当前无法真正签到成功，可忽略其 success 结果。"
-  }
- ]
+  ]
 }
