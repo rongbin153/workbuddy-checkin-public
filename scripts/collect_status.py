@@ -649,7 +649,7 @@ def build_doubao(today: str, db_days: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# 抖音火花（本机 23:30 定时，结果由 D:/programfiles/douyin-spark/run_daily.py 发布）
+# 抖音火花（云端 GitHub Actions 每天 23:15；结果由 scripts/douyin_publish.py 写入 status/douyin_streak.json）
 # ---------------------------------------------------------------------------
 
 DY_RESULT_TEXT = {
@@ -676,48 +676,152 @@ def douyin_state(rec: dict) -> str:
     return "ok" if rec.get("ok") else "fail"
 
 
+DY_GROUPS = [
+    ("ok", "已续上"),
+    ("wait", "等对方回"),
+    ("sent", "已补发"),
+    ("relight", "重燃中"),
+    ("broken", "已断"),
+    ("fail", "发送失败 / 未发送"),
+    ("other", "其他"),
+]
+
+
+def _douyin_group_key(f: dict) -> str:
+    res = str(f.get("result") or "")
+    spark = str(f.get("spark") or "")
+    blob = " ".join([str(f.get("detail") or ""), str(f.get("reason") or "")])
+    if spark == "relight" or res in ("relight_sent", "dry_relight_send") or (
+            "重燃" in blob and res not in ("done", "waiting_peer", "sent", "sent_risk")):
+        return "relight"
+    if res == "done":
+        return "ok"
+    if res == "waiting_peer":
+        return "wait"
+    if res in ("sent", "sent_risk"):
+        return "sent"
+    if res == "broken":
+        return "broken"
+    if res in ("send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send"):
+        return "fail"
+    return "other"
+
+
+def _douyin_flags(f: dict) -> tuple:
+    """规范化「今日我发 / 对方发」：True 已发，False 未发，None 未知。"""
+    res = str(f.get("result") or "")
+    me, peer = f.get("me_today"), f.get("peer_today")
+    if res == "done":
+        return True, True
+    if res in ("waiting_peer", "sent_risk"):
+        return True, False
+    if res == "sent":
+        return True, True
+    return me, peer
+
+
+def _douyin_note(f: dict) -> str:
+    res = str(f.get("result") or "")
+    if res == "waiting_peer":
+        return "等对方"
+    if res == "sent":
+        return "对方已发"
+    if res == "sent_risk":
+        return "对方未发"
+    if res == "broken":
+        blob = " ".join([str(f.get("detail") or ""), str(f.get("reason") or "")])
+        return "重燃中" if "重燃" in blob else "已断"
+    if res in ("relight_sent", "dry_relight_send"):
+        return "重燃"
+    if res in ("send_failed", "open_failed", "skipped_window", "skipped_max", "dry_send"):
+        return DY_RESULT_TEXT.get(res, res)
+    return ""
+
+
+def build_douyin_groups(friends: list) -> list:
+    """按状态分组：已续上 / 等对方回 / 已补发 / 重燃中 / 已断 / 失败。前端用它渲染折叠名单。"""
+    buckets: dict = {}
+    for f in friends:
+        if not isinstance(f, dict):
+            continue
+        if f.get("spark") in (None, "none") and not f.get("result"):
+            continue
+        key = _douyin_group_key(f)
+        me, peer = _douyin_flags(f)
+        buckets.setdefault(key, []).append({
+            "name": str(f.get("name") or ""),
+            "days": int(f.get("days") or 0),
+            "me": me,
+            "peer": peer,
+            "note": _douyin_note(f),
+            "sent": str(f.get("sent_text") or ""),
+        })
+    out = []
+    for key, label in DY_GROUPS:
+        items = buckets.get(key) or []
+        if not items:
+            continue
+        items.sort(key=lambda x: (-(x["days"] or 0), x["name"]))
+        out.append({"key": key, "label": label, "count": len(items), "items": items})
+    return out
+
+
 def build_douyin(today: str, dy_days: dict) -> dict:
     rec = dy_days.get(today)
     if not isinstance(rec, dict):
+        # 今日还没跑（23:15 前）：状态仍是「今日待运行」，但卡片继续展示最近一次的分组名单（标注日期）
+        prev_dates = [d for d in dy_days.keys()
+                      if isinstance(d, str) and d < today and isinstance(dy_days.get(d), dict)]
+        if prev_dates:
+            pdate = max(prev_dates)
+            prev = dy_days[pdate]
+            out = empty_daily(today, "今日待运行（计划 23:15 云端）· 上次 %s" % pdate[5:])
+            out["groups"] = build_douyin_groups(prev.get("friends") if isinstance(prev.get("friends"), list) else [])
+            out["groups_date"] = pdate
+            out["groups_summary"] = str(prev.get("summary") or "")
+            out["groups_state"] = douyin_state(prev)
+            return out
         return empty_daily(today, "今日待运行（计划 23:15 云端）")
     state = douyin_state(rec)
     counts = rec.get("counts") if isinstance(rec.get("counts"), dict) else {}
     friends = rec.get("friends") if isinstance(rec.get("friends"), list) else []
+    groups = build_douyin_groups(friends)
     rewards = []
     if counts or friends:
         rewards.append({"label": "今日已续", "value": str(counts.get("kept", 0)), "unit": "人", "tone": "good"})
         rewards.append({"label": "自动补发", "value": str(counts.get("sent", 0)), "unit": "条", "tone": "primary"})
         rewards.append({"label": "火花总数", "value": str(counts.get("tracked", len(friends))), "unit": "个", "tone": "normal"})
     checks = []
-    for f in friends[:12]:
-        res = str(f.get("result") or "")
-        flags = []
-        if f.get("me_today") is True:
-            flags.append("我✓")
-        elif f.get("me_today") is False:
-            flags.append("我✗")
-        if f.get("peer_today") is True:
-            flags.append("对方✓")
-        elif f.get("peer_today") is False:
-            flags.append("对方✗")
-        detail = "火花 %s 天 · %s%s" % (
-            f.get("days") or 0, DY_RESULT_TEXT.get(res, res or "—"),
-            (" · " + " ".join(flags)) if flags else "",
-        )
-        good = res in ("done", "waiting_peer", "sent", "relight_sent")
-        checks.append({"label": str(f.get("name") or ""), "state": "ok" if good else "warn", "detail": detail})
-    if len(friends) > 12:
-        checks.append({"label": "其余 %d 人" % (len(friends) - 12), "state": "info", "detail": "为保持卡片紧凑已省略显示"})
+    for g in groups:
+        checks.append({
+            "label": g["label"],
+            "state": "ok" if g["key"] in ("ok", "wait", "sent", "relight") else "warn",
+            "detail": "%d 人" % g["count"],
+        })
     if not checks:
         checks.append({
             "label": "火花检测",
             "state": "ok" if state == "ok" else "warn",
             "detail": str(rec.get("summary") or ("登录失效" if state == "fail" else "")),
         })
-    failures = [str(x) for x in (rec.get("issues") or [])][:8]
+    failures = []
+    for g in groups:
+        names = "、".join(it["name"] for it in g["items"])
+        if g["key"] == "broken":
+            failures.append("已断 %d 人：%s（昨天未完成互动，今天发也无法当天续回）" % (g["count"], names))
+        elif g["key"] == "fail":
+            failures.append("异常 %d 人：%s" % (g["count"], names))
+        elif g["key"] == "sent":
+            risky = [it["name"] for it in g["items"] if it["note"] == "对方未发"]
+            if risky:
+                failures.append("已补发但对方还没发 %d 人：%s（23:59 前对方不回仍会断）" % (len(risky), "、".join(risky)))
+        elif g["key"] == "wait":
+            failures.append("我已发、等对方 %d 人：%s（不重复发）" % (g["count"], names))
+    if not failures and state == "fail":
+        failures = [str(rec.get("summary") or rec.get("error") or "今日自动续火失败")]
     return {
         "date": today, "ok": state == "ok", "state": state, "summary": str(rec.get("summary") or ""),
-        "rewards": rewards, "balances": [], "checks": checks, "failures": failures,
+        "rewards": rewards, "balances": [], "checks": checks, "failures": failures[:4], "groups": groups,
         "run_time": str(rec.get("at") or ""), "duration_s": None, "run_url": None,
     }
 
