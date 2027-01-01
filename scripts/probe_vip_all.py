@@ -71,32 +71,32 @@ def main():
     else:
         print("data type:", type(data).__name__, brief(data, 400))
         return 0
-    tasks = data if isinstance(data, list) else walk_tasks(data)
-    print("tasks:", len(tasks))
-    by_action = {}
-    for item in tasks:
+    rows = data if isinstance(data, list) else walk_tasks(data)
+    print("tasks:", len(rows))
+    for i, item in enumerate(rows):
         if not isinstance(item, dict):
             continue
-        basic = item.get("basicMissionDTO") or item
-        action = str(basic.get("actionType") or "?")
-        by_action.setdefault(action, []).append((item, basic))
-    print("actions:", sorted(by_action.keys()))
-    chosen = []
-    for action, rows in by_action.items():
-        chosen.append((action, rows[0]))
-    # 另外把未去重前的首个任务全字段输出一遍，确认 schema
-    for action, (item, basic) in chosen:
-        print("===", action)
-        state = {k: brief(v, 120) for k, v in item.items() if k != "basicMissionDTO" and not isinstance(v, (dict, list))}
-        print("  state:", json.dumps(state, ensure_ascii=False))
-        scal = {k: brief(v, 120) for k, v in basic.items() if not isinstance(v, (dict, list))}
-        print("  basic:", json.dumps(scal, ensure_ascii=False))
-        for k, v in item.items():
-            if k != "basicMissionDTO" and isinstance(v, (dict, list)):
-                print("  %s:" % k, brief(v, 300))
-        for k, v in basic.items():
-            if isinstance(v, (dict, list)):
-                print("  basic.%s:" % k, brief(v, 300))
+        basic = item.get("basicMissionDTO") or {}
+        stages = item.get("stageProgressDTOS") or []
+        stage = stages[0] if stages and isinstance(stages[0], dict) else {}
+        try:
+            schema = json.loads(basic.get("schemaContent") or "{}")
+        except Exception:
+            schema = {}
+        keys = sorted(schema.keys())
+        links = {k: schema.get(k) for k in keys if isinstance(schema.get(k), str) and ("http" in schema[k] or "://" in schema[k] or "url" in k.lower() or "jump" in k.lower())}
+        print("=== #%d %s [%s]" % (i, basic.get("name"), basic.get("actionType")))
+        print("  basic: timePeriod=%s missionId=%s code=%s tag=%s sort=%s" % (
+            basic.get("timePeriod"), basic.get("missionId"), basic.get("missionCode"), basic.get("tag"), basic.get("sortValue")))
+        print("  state: missionStatus=%s progressRate=%s/%s stageStatus=%s latest=%s period=%s~%s" % (
+            item.get("missionStatus"), item.get("progressRate"), item.get("totalCompleteNum"), stage.get("stageStatus"),
+            item.get("latestRecordTime"), basic.get("currentPeriodStartTime"), basic.get("currentPeriodEndTime")))
+        print("  reward: worth=%s name=%s rewardId=%s rewardType=%s" % (
+            stage.get("worth"), stage.get("rewardName"), stage.get("rewardId"), stage.get("rewardType")))
+        print("  schema keys:", keys)
+        print("  schema links:", brief(links, 500))
+        title = {k: schema.get(k) for k in ("taskTitle", "subTitle", "buttonText", "buttonTitle", "description", "rule", "taskDesc") if schema.get(k)}
+        print("  schema text:", brief(title, 300))
     return 0
 
 
