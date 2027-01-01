@@ -42,21 +42,35 @@ def main():
     acc = NeteaseAccount(env("NETEASE_API_BASE") or "http://127.0.0.1:3000", cookie, playlist, 1)
     acc.account_info()
     print("uid:", acc.uid)
-    aegis = _AegisSession(acc)
     form = {"header": "{}", "deviceId": acc._device_id(), "os": "android", "verifyId": 1}
-    try:
-        body = aegis.call("/vipnewcenter/app/level/task", form)
-    except Exception as exc:  # noqa: BLE001
-        print("xeapi task call failed:", type(exc).__name__, str(exc)[:200])
+    body = {}
+    attempts = [
+        ("eapi", lambda: acc._task_eapi("/vipnewcenter/app/level/task", form, quiet=True, label="任务列表")),
+        ("api", lambda: acc._task_request("POST", "/vipnewcenter/app/level/task", form=form, quiet=True, label="任务列表")),
+        ("xeapi", lambda: _AegisSession(acc).call("/vipnewcenter/app/level/task/list", form)),
+    ]
+    for name, fn in attempts:
+        try:
+            body = fn() or {}
+        except Exception as exc:  # noqa: BLE001
+            print("attempt %s failed: %s %s" % (name, type(exc).__name__, str(exc)[:160]))
+            continue
+        print("attempt %s -> code=%s keys=%s" % (name, body.get("code"), list(body.keys())[:8]))
+        if isinstance(body.get("data"), (dict, list)) and body.get("data"):
+            break
+    if not body:
         return 2
     print("top keys:", list(body.keys()))
     data = body.get("data")
-    if not isinstance(data, dict):
+    if isinstance(data, dict):
+        for key, value in data.items():
+            size = len(value) if isinstance(value, (list, dict, str)) else value
+            print("data.%s: %s(%s)" % (key, type(value).__name__, size))
+    elif isinstance(data, list):
+        print("data: list(%d)" % len(data))
+    else:
         print("data type:", type(data).__name__, brief(data, 300))
         return 0
-    for key, value in data.items():
-        size = len(value) if isinstance(value, (list, dict, str)) else value
-        print("data.%s: %s(%s)" % (key, type(value).__name__, size))
     tasks = walk_tasks(data)
     print("tasks:", len(tasks))
     seen = set()
