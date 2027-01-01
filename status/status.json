@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "generated_at": "2027-01-01 23:16:09",
-  "generated_at_iso": "2027-01-01T23:16:09.363689+08:00",
+  "generated_at": "2027-01-01 23:26:49",
+  "generated_at_iso": "2027-01-01T23:26:49.095950+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "today": "2027-01-01",
@@ -556,20 +556,20 @@
         "date": "2027-01-01",
         "ok": false,
         "state": "fail",
-        "summary": "登录失效：需要重新扫码登录（双击「登录抖音.vbs」）",
+        "summary": "登录失效：需要重新扫码登录（双击 D:/programfiles/douyin-spark/登录抖音.vbs）",
         "rewards": [],
         "balances": [],
         "checks": [
           {
             "label": "火花检测",
             "state": "warn",
-            "detail": "登录失效：需要重新扫码登录（双击「登录抖音.vbs」）"
+            "detail": "登录失效：需要重新扫码登录（双击 D:/programfiles/douyin-spark/登录抖音.vbs）"
           }
         ],
         "failures": [
           "未登录（页面为扫码登录弹层）"
         ],
-        "run_time": "23:02",
+        "run_time": "23:26",
         "duration_s": null,
         "run_url": null
       },
@@ -652,9 +652,9 @@
           "run_url": null
         }
       ],
-      "wf_url": null,
-      "log_url": null,
-      "footer": "今日暂无运行记录"
+      "wf_url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/douyin.yml",
+      "log_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53157915316",
+      "footer": "最近运行 23:20 · 耗时 6 分 1 秒"
     }
   ]
 }
