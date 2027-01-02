@@ -272,6 +272,7 @@ def parse_hub(log: str) -> dict:
         "bilibili": {"success": 0, "fail": 0, "skipped": False, "items": []},
         "netease": {"success": 0, "fail": 0, "skipped": False, "items": []},
         "present": {"bilibili": False, "netease": False},
+        "cookie_failed": {"bilibili": False, "netease": False},
         "mid": None,
         "vip": None,
         "bili_account": {},
@@ -279,8 +280,19 @@ def parse_hub(log: str) -> dict:
         "account_failed": False,
     }
     section = None
+    cur_plat = None
+    cookie_re = re.compile(r"(Cookie (已)?失效|Cookie 无效|登录失败|未登录|invalid cookie|账号异常|已失效)", re.I)
     for raw_line in log.splitlines():
         line = raw_line.strip()
+        mp = re.match(r"^▶\s*(bilibili|netease)\b", line)
+        if mp:
+            cur_plat = mp.group(1)
+            continue
+        if line.startswith("汇总"):
+            cur_plat = None
+        if cur_plat and cookie_re.search(line):
+            # 单个平台登录态失效只归到该平台，不污染另一个平台的结果
+            out["cookie_failed"][cur_plat] = True
         m = re.match(r"^(bilibili|netease)\s+(跳过|成功\s*(\d+)\s*/\s*失败\s*(\d+))$", line)
         if m:
             section = m.group(1)
@@ -308,9 +320,21 @@ def parse_hub(log: str) -> dict:
     m = re.search(r"云贝流水：今日 \+(\d+) 云贝", log)
     if m:
         out["yunbei_today"] = int(m.group(1))
-    if re.search(r"(Cookie (已)?失效|登录失败|未登录|invalid cookie|账号异常)", log, re.I):
-        out["account_failed"] = True
+    # 兜底：没有 ▶ 分节标记的旧日志，按全文判断
+    if not any(out["cookie_failed"].values()) and cookie_re.search(log):
+        for k in ("bilibili", "netease"):
+            if out["present"].get(k):
+                out["cookie_failed"][k] = True
+    out["account_failed"] = any(out["cookie_failed"].values())
     return out
+
+
+def hub_failed_for(hub: dict, pid: str) -> bool:
+    """该平台登录态是否失效（per-platform，避免 B 站 Cookie 过期把网易云也判失败）。"""
+    cf = hub.get("cookie_failed")
+    if isinstance(cf, dict) and pid in cf:
+        return bool(cf[pid])
+    return bool(hub.get("account_failed"))
 
 
 def item_map(items: list) -> dict:
@@ -527,11 +551,12 @@ def build_netease(today: str, hub: dict, vip_state: dict, run: dict) -> tuple[di
     if growth is not None:
         balances.append({"label": "黑胶成长值", "value": str(growth), "unit": "", "tone": "primary"})
 
-    if hub.get("account_failed"):
-        failures.insert(0, "登录态失效（Cookie 可能过期）")
+    acc_failed = hub_failed_for(hub, "netease")
+    if acc_failed:
+        failures.insert(0, "网易云登录态失效（Cookie 可能过期），请更新 Secret NETEASE_ACCOUNTS")
     if not sign_detail and not seg.get("success"):
         failures.append("没有解析到任务结果")
-    if hub.get("account_failed"):
+    if acc_failed:
         state = "fail"
     else:
         if not sign_ok and not any(f.startswith("黑胶乐签") for f in failures):
@@ -577,8 +602,9 @@ def _bili_daily(today: str, hub: dict, run: dict) -> tuple[dict, list]:
             exp_gain += int(m.group(1))
     if not checks:
         checks.append({"label": "每日任务", "state": "info", "detail": "今日没有记录到任务项"})
-    if hub.get("account_failed"):
-        failures.insert(0, "登录态失效（Cookie 可能过期）")
+    acc_failed = hub_failed_for(hub, "bilibili")
+    if acc_failed:
+        failures.insert(0, "B站登录态失效（SESSDATA / bili_jct 无效或过期），请重新登录后更新 Secret BILIBILI_ACCOUNTS")
 
     rewards = [{"label": "今日经验", "value": "+%d" % exp_gain, "unit": "", "tone": "good"}]
     balances = []
@@ -589,7 +615,7 @@ def _bili_daily(today: str, hub: dict, run: dict) -> tuple[dict, list]:
         if acc.get("level") is not None:
             balances.append({"label": "等级", "value": "LV%s" % acc["level"], "unit": "", "tone": "normal"})
 
-    if hub.get("account_failed"):
+    if acc_failed:
         state = "fail"
     elif failures:
         state = "warn"
@@ -1079,6 +1105,12 @@ def main() -> int:
     hub_state: dict = {}
 
     def pick_hub(pid: str):
+        """返回 (run, hub, fails, own_fail)。
+
+        - run+h：该平台有可用结果（含「整体 workflow 失败但本平台成功」，如另一平台 Cookie 过期）
+        - own_fail=(run, hub)：本平台自身失败但有日志（如 Cookie 失效），按具体原因展示
+        - fails：失败且没拿到该平台日志的运行（只能展示「工作流运行失败」）
+        """
         cands = []
         for r in hub_runs:
             if bj_date(r["created_at"]) != today:
@@ -1089,46 +1121,53 @@ def main() -> int:
             cands.append(r)
         cands.sort(key=lambda r: r["created_at"], reverse=True)
         fails = []
+        own_fail = None
         for r in cands:
             if r.get("status") != "completed":
                 continue
-            if r.get("conclusion") != "success":
-                fails.append(r)
-                continue
             log = download_log_text(token, repo, r["id"], cache)
             h = parse_hub(log)
-            if h["present"].get(pid):
-                return r, h, fails
-        return None, None, fails
+            seg = h.get(pid) or {}
+            present = bool(h["present"].get(pid))
+            acc_failed = hub_failed_for(h, pid)
+            ran_ok = (present and not seg.get("skipped") and not acc_failed
+                      and int(seg.get("fail") or 0) == 0 and int(seg.get("success") or 0) > 0)
+            if r.get("conclusion") == "success":
+                if present and not acc_failed:
+                    return r, h, fails, None
+                continue
+            if ran_ok:
+                # 整体运行失败是另一个平台导致，本平台结果有效
+                return r, h, fails, None
+            if present:
+                if own_fail is None:
+                    own_fail = (r, h)
+                continue
+            fails.append(r)
+        return None, None, fails, own_fail
 
     def build_platforms_today():
         result = {}
-        # netease
-        r, h, fails = pick_hub("netease")
-        if r and h:
-            daily, meta = build_netease(today, h, vip_state, r)
-            result["netease"] = (daily, meta)
-        elif fails:
-            m = run_meta(fails[0])
-            d = empty_daily(today, "运行失败（#%d）" % m["id"])
-            d.update(state="fail", ok=False, failures=["工作流运行失败（#%d）" % m["id"]],
-                     run_time=m["time"], duration_s=m["duration_s"], run_url=m["url"])
-            result["netease"] = (d, m)
-        else:
-            result["netease"] = (empty_daily(today, "今日待运行（计划 08:00）"), None)
-        # bilibili
-        r, h, fails = pick_hub("bilibili")
-        if r and h:
-            daily, meta = _bili_daily(today, h, r)
-            result["bilibili"] = (daily, meta)
-        elif fails:
-            m = run_meta(fails[0])
-            d = empty_daily(today, "运行失败（#%d）" % m["id"])
-            d.update(state="fail", ok=False, failures=["工作流运行失败（#%d）" % m["id"]],
-                     run_time=m["time"], duration_s=m["duration_s"], run_url=m["url"])
-            result["bilibili"] = (d, m)
-        else:
-            result["bilibili"] = (empty_daily(today, "今日待运行（计划 08:00）"), None)
+        builders = {"netease": (build_netease, True), "bilibili": (_bili_daily, False)}
+        for pid, (builder, need_vip) in builders.items():
+            r, h, fails, own_fail = pick_hub(pid)
+            if r and h:
+                daily, meta = builder(today, h, vip_state, r) if need_vip else builder(today, h, r)
+                result[pid] = (daily, meta)
+            elif own_fail:
+                fr, fh = own_fail
+                daily, meta = builder(today, fh, vip_state, fr) if need_vip else builder(today, fh, fr)
+                if not daily.get("failures"):
+                    daily["failures"] = ["运行失败（#%d）" % meta["id"]]
+                result[pid] = (daily, meta)
+            elif fails:
+                m = run_meta(fails[0])
+                d = empty_daily(today, "运行失败（#%d）" % m["id"])
+                d.update(state="fail", ok=False, failures=["工作流运行失败（#%d）" % m["id"]],
+                         run_time=m["time"], duration_s=m["duration_s"], run_url=m["url"])
+                result[pid] = (d, m)
+            else:
+                result[pid] = (empty_daily(today, "今日待运行（计划 08:00）"), None)
         return result
 
     hub_state = build_platforms_today()
