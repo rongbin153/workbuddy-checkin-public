@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated_at": "2027-01-02 14:19:07",
+ "updated_at": "2027-01-02 14:21:36",
  "days": {
   "2027-01-01": {
    "workbuddy": {
@@ -96,7 +96,7 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-02 14:19:07"
+    "updated_at": "2027-01-02 14:21:36"
    },
    "doubao": {
     "ok": true,
@@ -109,21 +109,38 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-02 14:19:07"
+    "updated_at": "2027-01-02 14:21:36"
    },
    "netease": {
-    "ok": false,
-    "state": "fail",
-    "summary": "运行失败（#53258680446）",
-    "rewards": [],
-    "updated_at": "2027-01-02 14:19:07"
+    "ok": true,
+    "state": "ok",
+    "summary": "成长值 +3 · 云贝 +238",
+    "rewards": [
+     {
+      "label": "成长值",
+      "value": "+3",
+      "unit": ""
+     },
+     {
+      "label": "云贝",
+      "value": "+238",
+      "unit": ""
+     }
+    ],
+    "updated_at": "2027-01-02 14:21:36"
    },
    "bilibili": {
     "ok": false,
     "state": "fail",
-    "summary": "运行失败（#53258680446）",
-    "rewards": [],
-    "updated_at": "2027-01-02 14:19:07"
+    "summary": "今日 +0 经验",
+    "rewards": [
+     {
+      "label": "今日经验",
+      "value": "+0",
+      "unit": ""
+     }
+    ],
+    "updated_at": "2027-01-02 14:21:36"
    }
   }
  },

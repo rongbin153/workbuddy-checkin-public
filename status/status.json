@@ -1,34 +1,26 @@
 {
   "schema": 2,
-  "generated_at": "2027-01-02 14:19:07",
-  "generated_at_iso": "2027-01-02T14:19:07.518224+08:00",
+  "generated_at": "2027-01-02 14:21:36",
+  "generated_at_iso": "2027-01-02T14:21:36.919410+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "today": "2027-01-02",
   "yesterday": "2027-01-01",
   "summary": {
     "total": 5,
-    "today_ok": 2,
-    "today_issue": 2,
+    "today_ok": 3,
+    "today_issue": 1,
     "today_pending": 1,
     "yesterday_ok": 4,
     "yesterday_issue": 1,
-    "alerts_danger": 2,
+    "alerts_danger": 1,
     "alerts_warn": 0
   },
   "alerts": [
     {
       "level": "danger",
       "title": "今日签到失败",
-      "detail": "工作流运行失败（#53258680446）",
-      "fix": "打开运行日志查看失败项；Cookie 失效时重新登录网页版复制整行 Cookie 更新 Secret NETEASE_ACCOUNTS。",
-      "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53258680446",
-      "platform": "网易云音乐"
-    },
-    {
-      "level": "danger",
-      "title": "今日签到失败",
-      "detail": "工作流运行失败（#53258680446）",
+      "detail": "B站登录态失效（SESSDATA / bili_jct 无效或过期），请重新登录后更新 Secret BILIBILI_ACCOUNTS",
       "fix": "打开运行日志查看失败项；Cookie 失效时重新登录复制整行 Cookie 更新 Secret BILIBILI_ACCOUNTS。",
       "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53258680446",
       "platform": "B站"
@@ -154,19 +146,58 @@
       "name": "网易云音乐",
       "emoji": "🎵",
       "subtitle": "黑胶乐签 · 成长值任务 · 云贝",
-      "today_state": "fail",
-      "today_text": "今日失败",
+      "today_state": "ok",
+      "today_text": "今日成功",
       "today": {
         "date": "2027-01-02",
-        "ok": false,
-        "state": "fail",
-        "summary": "运行失败（#53258680446）",
-        "rewards": [],
-        "balances": [],
-        "checks": [],
-        "failures": [
-          "工作流运行失败（#53258680446）"
+        "ok": true,
+        "state": "ok",
+        "summary": "成长值 +3 · 云贝 +238",
+        "rewards": [
+          {
+            "label": "成长值",
+            "value": "+3",
+            "unit": "",
+            "tone": "good"
+          },
+          {
+            "label": "云贝",
+            "value": "+238",
+            "unit": "",
+            "tone": "good"
+          }
         ],
+        "balances": [
+          {
+            "label": "黑胶成长值",
+            "value": "384",
+            "unit": "",
+            "tone": "primary"
+          }
+        ],
+        "checks": [
+          {
+            "label": "黑胶乐签",
+            "state": "ok",
+            "detail": "成功"
+          },
+          {
+            "label": "红心任务",
+            "state": "info",
+            "detail": "今日尚未完成红心任务"
+          },
+          {
+            "label": "成长值任务",
+            "state": "ok",
+            "detail": "已完成 4 项（AI调音大师、福利券、分享单曲、云贝导流） · 未完成 4 项需手动"
+          },
+          {
+            "label": "云贝",
+            "state": "ok",
+            "detail": "签到成功 · 流水 +238"
+          }
+        ],
+        "failures": [],
         "run_time": "14:13",
         "duration_s": 300,
         "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53258680446"
@@ -198,8 +229,8 @@
         }
       },
       "compare": {
-        "state": "same_bad",
-        "text": "连续未完全成功：昨日部分失败 → 今日失败"
+        "state": "recovered",
+        "text": "较昨日恢复：昨日部分失败 → 今日成功"
       },
       "schedule_text": "每天 08:00",
       "next_run_at": "2027-01-03 08:00:00",
@@ -223,21 +254,13 @@
         {
           "date": "2027-01-02",
           "short": "01-02",
-          "state": "fail",
-          "label": "失败",
+          "state": "ok",
+          "label": "成功",
           "is_today": true,
           "future": false
         }
       ],
-      "alerts": [
-        {
-          "level": "danger",
-          "title": "今日签到失败",
-          "detail": "工作流运行失败（#53258680446）",
-          "fix": "打开运行日志查看失败项；Cookie 失效时重新登录网页版复制整行 Cookie 更新 Secret NETEASE_ACCOUNTS。",
-          "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53258680446"
-        }
-      ],
+      "alerts": [],
       "wf_url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkinhub.yml",
       "log_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53258680446",
       "footer": "最近运行 14:13 · 耗时 5 分 0 秒"
@@ -253,12 +276,25 @@
         "date": "2027-01-02",
         "ok": false,
         "state": "fail",
-        "summary": "运行失败（#53258680446）",
-        "rewards": [],
+        "summary": "今日 +0 经验",
+        "rewards": [
+          {
+            "label": "今日经验",
+            "value": "+0",
+            "unit": "",
+            "tone": "good"
+          }
+        ],
         "balances": [],
-        "checks": [],
+        "checks": [
+          {
+            "label": "每日任务",
+            "state": "info",
+            "detail": "今日没有记录到任务项"
+          }
+        ],
         "failures": [
-          "工作流运行失败（#53258680446）"
+          "B站登录态失效（SESSDATA / bili_jct 无效或过期），请重新登录后更新 Secret BILIBILI_ACCOUNTS"
         ],
         "run_time": "14:13",
         "duration_s": 300,
@@ -321,7 +357,7 @@
         {
           "level": "danger",
           "title": "今日签到失败",
-          "detail": "工作流运行失败（#53258680446）",
+          "detail": "B站登录态失效（SESSDATA / bili_jct 无效或过期），请重新登录后更新 Secret BILIBILI_ACCOUNTS",
           "fix": "打开运行日志查看失败项；Cookie 失效时重新登录复制整行 Cookie 更新 Secret BILIBILI_ACCOUNTS。",
           "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53258680446"
         }
