@@ -1,31 +1,22 @@
 {
   "schema": 2,
-  "generated_at": "2027-01-02 14:21:36",
-  "generated_at_iso": "2027-01-02T14:21:36.919410+08:00",
+  "generated_at": "2027-01-02 17:25:04",
+  "generated_at_iso": "2027-01-02T17:25:04.328628+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "today": "2027-01-02",
   "yesterday": "2027-01-01",
   "summary": {
     "total": 5,
-    "today_ok": 3,
-    "today_issue": 1,
+    "today_ok": 4,
+    "today_issue": 0,
     "today_pending": 1,
     "yesterday_ok": 4,
     "yesterday_issue": 1,
-    "alerts_danger": 1,
+    "alerts_danger": 0,
     "alerts_warn": 0
   },
-  "alerts": [
-    {
-      "level": "danger",
-      "title": "今日签到失败",
-      "detail": "B站登录态失效（SESSDATA / bili_jct 无效或过期），请重新登录后更新 Secret BILIBILI_ACCOUNTS",
-      "fix": "打开运行日志查看失败项；Cookie 失效时重新登录复制整行 Cookie 更新 Secret BILIBILI_ACCOUNTS。",
-      "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53258680446",
-      "platform": "B站"
-    }
-  ],
+  "alerts": [],
   "platforms": [
     {
       "id": "workbuddy",
@@ -75,7 +66,7 @@
           {
             "label": "待手动活动",
             "state": "info",
-            "detail": "6 项需真人操作（体验「媒体工作助理」专家、体验「采访素材整理」技能 等，不影响自动签到）"
+            "detail": "3 项需真人操作（体验「媒体工作助理」专家、体验「采访素材整理」技能 等，不影响自动签到）"
           }
         ],
         "failures": [],
@@ -109,7 +100,7 @@
         "text": "与昨日一致：成功"
       },
       "schedule_text": "每天 5 轮：00:15 / 08:15 / 12:15 / 16:15 / 20:15",
-      "next_run_at": "2027-01-02 16:15:00",
+      "next_run_at": "2027-01-02 20:15:00",
       "days": [
         {
           "date": "2026-12-31",
@@ -270,35 +261,51 @@
       "name": "B站",
       "emoji": "📺",
       "subtitle": "每日经验 · 观看 / 分享",
-      "today_state": "fail",
-      "today_text": "今日失败",
+      "today_state": "ok",
+      "today_text": "今日成功",
       "today": {
         "date": "2027-01-02",
-        "ok": false,
-        "state": "fail",
-        "summary": "今日 +0 经验",
+        "ok": true,
+        "state": "ok",
+        "summary": "今日 +10 经验 · 硬币 2389.2",
         "rewards": [
           {
             "label": "今日经验",
-            "value": "+0",
+            "value": "+10",
             "unit": "",
             "tone": "good"
           }
         ],
-        "balances": [],
-        "checks": [
+        "balances": [
           {
-            "label": "每日任务",
-            "state": "info",
-            "detail": "今日没有记录到任务项"
+            "label": "硬币",
+            "value": "2389.2",
+            "unit": "",
+            "tone": "primary"
+          },
+          {
+            "label": "等级",
+            "value": "LV5",
+            "unit": "",
+            "tone": "normal"
           }
         ],
-        "failures": [
-          "B站登录态失效（SESSDATA / bili_jct 无效或过期），请重新登录后更新 Secret BILIBILI_ACCOUNTS"
+        "checks": [
+          {
+            "label": "观看视频",
+            "state": "ok",
+            "detail": "成功（+5 经验）"
+          },
+          {
+            "label": "分享视频",
+            "state": "ok",
+            "detail": "成功（+5 经验）"
+          }
         ],
-        "run_time": "14:13",
-        "duration_s": 300,
-        "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53258680446"
+        "failures": [],
+        "run_time": "17:24",
+        "duration_s": 35,
+        "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53278032695"
       },
       "yesterday": {
         "date": "2027-01-01",
@@ -322,8 +329,8 @@
         }
       },
       "compare": {
-        "state": "regressed",
-        "text": "较昨日变差：昨日成功 → 今日失败"
+        "state": "same_ok",
+        "text": "与昨日一致：成功"
       },
       "schedule_text": "每天 08:00",
       "next_run_at": "2027-01-03 08:00:00",
@@ -347,24 +354,16 @@
         {
           "date": "2027-01-02",
           "short": "01-02",
-          "state": "fail",
-          "label": "失败",
+          "state": "ok",
+          "label": "成功",
           "is_today": true,
           "future": false
         }
       ],
-      "alerts": [
-        {
-          "level": "danger",
-          "title": "今日签到失败",
-          "detail": "B站登录态失效（SESSDATA / bili_jct 无效或过期），请重新登录后更新 Secret BILIBILI_ACCOUNTS",
-          "fix": "打开运行日志查看失败项；Cookie 失效时重新登录复制整行 Cookie 更新 Secret BILIBILI_ACCOUNTS。",
-          "run_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53258680446"
-        }
-      ],
+      "alerts": [],
       "wf_url": "https://github.com/rongbin153/workbuddy-checkin-public/blob/main/.github/workflows/checkinhub.yml",
-      "log_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53258680446",
-      "footer": "最近运行 14:13 · 耗时 5 分 0 秒"
+      "log_url": "https://github.com/rongbin153/workbuddy-checkin-public/actions/runs/53278032695",
+      "footer": "最近运行 17:24 · 耗时 35 秒"
     },
     {
       "id": "doubao",

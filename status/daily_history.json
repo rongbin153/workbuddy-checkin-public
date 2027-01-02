@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated_at": "2027-01-02 14:21:36",
+ "updated_at": "2027-01-02 17:25:04",
  "days": {
   "2027-01-01": {
    "workbuddy": {
@@ -96,7 +96,7 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-02 14:21:36"
+    "updated_at": "2027-01-02 17:25:04"
    },
    "doubao": {
     "ok": true,
@@ -109,7 +109,7 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-02 14:21:36"
+    "updated_at": "2027-01-02 17:25:04"
    },
    "netease": {
     "ok": true,
@@ -127,20 +127,20 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-02 14:21:36"
+    "updated_at": "2027-01-02 17:25:04"
    },
    "bilibili": {
-    "ok": false,
-    "state": "fail",
-    "summary": "今日 +0 经验",
+    "ok": true,
+    "state": "ok",
+    "summary": "今日 +10 经验 · 硬币 2389.2",
     "rewards": [
      {
       "label": "今日经验",
-      "value": "+0",
+      "value": "+10",
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-02 14:21:36"
+    "updated_at": "2027-01-02 17:25:04"
    }
   }
  },
