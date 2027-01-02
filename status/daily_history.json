@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated_at": "2027-01-02 14:13:20",
+ "updated_at": "2027-01-02 14:19:07",
  "days": {
   "2027-01-01": {
    "workbuddy": {
@@ -96,7 +96,7 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-02 14:13:20"
+    "updated_at": "2027-01-02 14:19:07"
    },
    "doubao": {
     "ok": true,
@@ -109,7 +109,21 @@
       "unit": ""
      }
     ],
-    "updated_at": "2027-01-02 14:13:20"
+    "updated_at": "2027-01-02 14:19:07"
+   },
+   "netease": {
+    "ok": false,
+    "state": "fail",
+    "summary": "运行失败（#53258680446）",
+    "rewards": [],
+    "updated_at": "2027-01-02 14:19:07"
+   },
+   "bilibili": {
+    "ok": false,
+    "state": "fail",
+    "summary": "运行失败（#53258680446）",
+    "rewards": [],
+    "updated_at": "2027-01-02 14:19:07"
    }
   }
  },
