@@ -1,16 +1,16 @@
 {
   "schema": 2,
-  "generated_at": "2027-01-02 07:51:46",
-  "generated_at_iso": "2027-01-02T07:51:46.858847+08:00",
+  "generated_at": "2027-01-02 08:00:28",
+  "generated_at_iso": "2027-01-02T08:00:28.705007+08:00",
   "repo": "rongbin153/workbuddy-checkin-public",
   "repo_url": "https://github.com/rongbin153/workbuddy-checkin-public",
   "today": "2027-01-02",
   "yesterday": "2027-01-01",
   "summary": {
     "total": 5,
-    "today_ok": 1,
+    "today_ok": 2,
     "today_issue": 0,
-    "today_pending": 4,
+    "today_pending": 3,
     "yesterday_ok": 4,
     "yesterday_issue": 1,
     "alerts_danger": 0,
@@ -183,7 +183,7 @@
         "text": "今日待运行 · 昨日部分失败"
       },
       "schedule_text": "每天 08:00",
-      "next_run_at": "2027-01-02 08:00:00",
+      "next_run_at": "2027-01-03 08:00:00",
       "days": [
         {
           "date": "2026-12-31",
@@ -261,7 +261,7 @@
         "text": "今日待运行 · 昨日成功"
       },
       "schedule_text": "每天 08:00",
-      "next_run_at": "2027-01-02 08:00:00",
+      "next_run_at": "2027-01-03 08:00:00",
       "days": [
         {
           "date": "2026-12-31",
@@ -298,18 +298,38 @@
       "name": "豆包",
       "emoji": "💬",
       "subtitle": "每日签到领额度（本机定时）",
-      "today_state": "pending",
-      "today_text": "待运行",
+      "today_state": "ok",
+      "today_text": "今日成功",
       "today": {
         "date": "2027-01-02",
-        "ok": null,
-        "state": "pending",
-        "summary": "今日待运行（计划 08:00）",
-        "rewards": [],
-        "balances": [],
-        "checks": [],
+        "ok": true,
+        "state": "ok",
+        "summary": "+200 额度 · 连签 2 天",
+        "rewards": [
+          {
+            "label": "今日额度",
+            "value": "+200",
+            "unit": "",
+            "tone": "good"
+          }
+        ],
+        "balances": [
+          {
+            "label": "连签",
+            "value": "2",
+            "unit": "天",
+            "tone": "primary"
+          }
+        ],
+        "checks": [
+          {
+            "label": "每日签到",
+            "state": "ok",
+            "detail": "签到成功，+200 额度"
+          }
+        ],
         "failures": [],
-        "run_time": "",
+        "run_time": "08:00",
         "duration_s": null,
         "run_url": null
       },
@@ -344,11 +364,11 @@
         }
       },
       "compare": {
-        "state": "pending",
-        "text": "今日待运行 · 昨日成功"
+        "state": "same_ok",
+        "text": "与昨日一致：成功"
       },
       "schedule_text": "每天 08:00（本机计划任务）",
-      "next_run_at": "2027-01-02 08:00:00",
+      "next_run_at": "2027-01-03 08:00:00",
       "days": [
         {
           "date": "2026-12-31",
@@ -369,8 +389,8 @@
         {
           "date": "2027-01-02",
           "short": "01-02",
-          "state": "pending",
-          "label": "待运行",
+          "state": "ok",
+          "label": "成功",
           "is_today": true,
           "future": false
         }
